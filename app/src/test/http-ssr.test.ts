@@ -36,6 +36,18 @@ describe("HTTP ENDPOINT, SSR & ROUTING AUDIT", () => {
       expect(html.length).toBeGreaterThan(1000);
     });
 
+    it("Serves static brand assets and no dynamic branding requests", async () => {
+      const res = await worker.default.fetch(new Request("http://localhost/auth"), env, ctx);
+      const html = await res.text();
+
+      expect(html).toContain('href="/favicon.ico"');
+      expect(html).toContain('href="/favicon-32x32.png"');
+      expect(html).toContain('href="/apple-touch-icon.png"');
+      expect(html).toContain('href="/site.webmanifest"');
+      expect(html).toContain('src="/logo.png"');
+      expect(html).not.toContain("/companyprofile/");
+    });
+
     it("Renders printable public receipt route /kuitansi/:receiptNumber with HTTP 200", async () => {
       const req = new Request("http://localhost/kuitansi/KWT-TEST-001");
       const res = await worker.default.fetch(req, env, ctx);

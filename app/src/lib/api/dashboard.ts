@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/lib/db/client";
+import { chunkArray, db } from "@/lib/db/client";
 import {
   expenses,
   invoices,
@@ -11,19 +11,33 @@ import {
   students,
 } from "../../../drizzle/schema";
 import { requireAdmin, requireAuth } from "@/lib/backend/auth";
-import { logAudit } from "@/lib/backend/audit";
 import { generateSppForPeriod } from "@/lib/backend/spp";
+import { normalizePaymentChannel } from "@/lib/payment-channel";
 
 function ms(dateIso: string): number {
   return new Date(dateIso).getTime();
 }
 
 export const dashboardSummary = createServerFn({ method: "POST" })
-  .validator(z.object({ from: z.string(), to: z.string() }))
+  .validator(
+    z.object({
+      from: z.string().optional(),
+      to: z.string().optional(),
+      all: z.boolean().default(false),
+    }),
+  )
   .handler(async ({ data }) => {
     await requireAdmin();
-    const fromMs = ms(data.from);
-    const toMs = ms(data.to);
+    const useDateFilter = !data.all && Boolean(data.from) && Boolean(data.to);
+    const paymentConds: SQL[] = [eq(payments.status, "confirmed"), isNull(payments.deleted_at)];
+    const expenseConds: SQL[] = [];
+    if (useDateFilter && data.from && data.to) {
+      paymentConds.push(
+        gte(payments.created_at, new Date(ms(data.from))),
+        lt(payments.created_at, new Date(ms(data.to))),
+      );
+      expenseConds.push(gte(expenses.spent_at, data.from), lt(expenses.spent_at, data.to));
+    }
 
     const [studentCount, outstanding, paymentRows, expenseRows, pendingRows] = await Promise.all([
       db
@@ -41,20 +55,15 @@ export const dashboardSummary = createServerFn({ method: "POST" })
       db
         .select()
         .from(payments)
-        .where(
-          and(
-            eq(payments.status, "confirmed"),
-            isNull(payments.deleted_at),
-            gte(payments.created_at, new Date(fromMs)),
-            lt(payments.created_at, new Date(toMs)),
-          ),
-        )
+        .where(and(...paymentConds))
         .all(),
-      db
-        .select({ amount: expenses.amount })
-        .from(expenses)
-        .where(and(gte(expenses.spent_at, data.from), lt(expenses.spent_at, data.to)))
-        .all(),
+      expenseConds.length > 0
+        ? db
+            .select({ amount: expenses.amount })
+            .from(expenses)
+            .where(and(...expenseConds))
+            .all()
+        : db.select({ amount: expenses.amount }).from(expenses).all(),
       db
         .select({ n: sql<number>`count(*)` })
         .from(payments)
@@ -63,24 +72,43 @@ export const dashboardSummary = createServerFn({ method: "POST" })
     ]);
 
     let masuk = 0;
-    let qris = 0;
-    let offline = 0;
+    let cash = 0;
+    let transfer = 0;
+    let paymentGateway = 0;
     let infaq = 0;
+    let infaqCash = 0;
+    let infaqTransfer = 0;
+    let infaqGateway = 0;
     for (const p of paymentRows) {
       const sum = p.amount + p.infaq_amount;
       masuk += sum;
-      if (p.method === "qris") qris += sum;
-      else offline += sum;
       infaq += p.infaq_amount;
+      const ch = normalizePaymentChannel(p.method);
+      if (ch === "payment_gateway") {
+        paymentGateway += sum;
+        infaqGateway += p.infaq_amount;
+      } else if (ch === "transfer") {
+        transfer += sum;
+        infaqTransfer += p.infaq_amount;
+      } else {
+        cash += sum;
+        infaqCash += p.infaq_amount;
+      }
     }
 
     return {
       students: studentCount?.n ?? 0,
       outstanding: outstanding?.total ?? 0,
       masuk,
-      qris,
-      offline,
+      cash,
+      transfer,
+      payment_gateway: paymentGateway,
+      qris: paymentGateway,
+      offline: cash + transfer,
       infaq,
+      infaqCash,
+      infaqTransfer,
+      infaqGateway,
       keluar: expenseRows.reduce((s, e) => s + e.amount, 0),
       pending: pendingRows?.n ?? 0,
     };
@@ -103,11 +131,24 @@ export const monthlyTrend = createServerFn({ method: "POST" })
         ),
       )
       .all();
-    const byMonth = new Map<string, { total: number; qris: number; offline: number }>();
+    const byMonth = new Map<
+      string,
+      {
+        total: number;
+        cash: number;
+        transfer: number;
+        payment_gateway: number;
+        qris: number;
+        offline: number;
+      }
+    >();
     for (let i = 0; i < data.months; i++) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       byMonth.set(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, {
         total: 0,
+        cash: 0,
+        transfer: 0,
+        payment_gateway: 0,
         qris: 0,
         offline: 0,
       });
@@ -119,8 +160,17 @@ export const monthlyTrend = createServerFn({ method: "POST" })
       if (!entry) continue;
       const sum = p.amount + p.infaq_amount;
       entry.total += sum;
-      if (p.method === "qris") entry.qris += sum;
-      else entry.offline += sum;
+      const ch = normalizePaymentChannel(p.method);
+      if (ch === "payment_gateway") {
+        entry.payment_gateway += sum;
+        entry.qris += sum;
+      } else if (ch === "transfer") {
+        entry.transfer += sum;
+        entry.offline += sum;
+      } else {
+        entry.cash += sum;
+        entry.offline += sum;
+      }
     }
     return [...byMonth.entries()].map(([month, v]) => ({ month, ...v }));
   });
@@ -130,11 +180,6 @@ export const generateSppInvoices = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireAdmin();
     const created = await generateSppForPeriod(data.year, data.month);
-    void logAudit(user.id, "generate_spp", "invoice", undefined, {
-      year: data.year,
-      month: data.month,
-      count: created,
-    });
     return created;
   });
 
@@ -155,22 +200,34 @@ export const parentDashboard = createServerFn({ method: "GET" }).handler(async (
   const ids = links.map((l) => l.studentId);
   if (ids.length === 0) return { students: [], invoices: [] };
   const [studentRows, invoiceRows] = await Promise.all([
-    db
-      .select({
-        id: students.id,
-        nis: students.nis,
-        full_name: students.full_name,
-        class_name: students.class_name,
-      })
-      .from(students)
-      .where(and(inArray(students.id, ids), isNull(students.deleted_at)))
-      .all(),
-    db
-      .select()
-      .from(invoices)
-      .where(and(inArray(invoices.student_id, ids), isNull(invoices.deleted_at)))
-      .orderBy(desc(invoices.created_at))
-      .all(),
+    Promise.all(
+      chunkArray(ids, 50).map((batch) =>
+        db
+          .select({
+            id: students.id,
+            nis: students.nis,
+            full_name: students.full_name,
+            class_name: students.class_name,
+          })
+          .from(students)
+          .where(and(inArray(students.id, batch), isNull(students.deleted_at)))
+          .all(),
+      ),
+    ).then((chunks) => chunks.flat()),
+    Promise.all(
+      chunkArray(ids, 50).map((batch) =>
+        db
+          .select()
+          .from(invoices)
+          .where(and(inArray(invoices.student_id, batch), isNull(invoices.deleted_at)))
+          .orderBy(desc(invoices.created_at))
+          .all(),
+      ),
+    ).then((chunks) =>
+      chunks
+        .flat()
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+    ),
   ]);
   return { students: studentRows, invoices: invoiceRows };
 });

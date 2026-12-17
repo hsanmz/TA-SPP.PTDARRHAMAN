@@ -40,12 +40,12 @@ export const Route = createFileRoute("/_authenticated/pengeluaran")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Pengeluaran — SPP Digital" },
+      { title: "Pengeluaran — PayPTD" },
       {
         name: "description",
         content: "Catat pengeluaran sekolah beserta kategori dan tanggalnya.",
       },
-      { property: "og:title", content: "Pengeluaran — SPP Digital" },
+      { property: "og:title", content: "Pengeluaran — PayPTD" },
       { property: "og:description", content: "Catat pengeluaran sekolah beserta kategori." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -231,11 +231,11 @@ function Pengeluaran() {
           }
         />
 
-        {/* Tabel Data Pengeluaran */}
+        {/* Tabel Data Pengeluaran (Desktop) & Kartu (Mobile) */}
         <Card className="overflow-hidden rounded-2xl border-slate-100 bg-white shadow-sm">
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm min-w-[750px]">
+            <div className="hidden md:block">
+              <table className="w-full text-sm">
                 <thead className="bg-emerald-primary/5 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="py-3 px-4 text-left whitespace-nowrap">
@@ -276,10 +276,7 @@ function Pengeluaran() {
                     </tr>
                   ) : (
                     shown.map((e) => (
-                      <tr
-                        key={e.id}
-                        className="hover:bg-slate-50/80 cursor-pointer transition-colors group"
-                      >
+                      <tr key={e.id} className="hover:bg-slate-50/80 transition-colors group">
                         <td className="py-3 px-4">
                           <div className="font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors">
                             {e.title}
@@ -322,6 +319,62 @@ function Pengeluaran() {
                   )}
                 </tbody>
               </table>
+            </div>
+
+            <div className="divide-y divide-slate-100 md:hidden">
+              {isPending ? (
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="p-4 h-24 animate-pulse bg-slate-50/50" />
+                ))
+              ) : shown.length === 0 ? (
+                <div className="p-6">
+                  <EmptyState
+                    icon={TrendingDown}
+                    title={
+                      search ? "Tidak ada pengeluaran yang cocok" : "Belum ada catatan pengeluaran"
+                    }
+                    description={
+                      search
+                        ? "Coba sesuaikan kata kunci pencarian atau ubah filter kategori."
+                        : "Catat pengeluaran kas sekolah agar pembukuan neraca saldo berjalan seimbang."
+                    }
+                    actionLabel={search ? undefined : "Tambah Pengeluaran"}
+                    onAction={search ? undefined : () => setOpen(true)}
+                  />
+                </div>
+              ) : (
+                shown.map((e) => (
+                  <div key={e.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 truncate">{e.title}</div>
+                        <div className="text-xs text-slate-500 mt-0.5">{tanggal(e.spent_at)}</div>
+                      </div>
+                      <span className="font-mono text-sm font-bold text-rose-danger shrink-0">
+                        -{rupiah(e.amount)}
+                      </span>
+                    </div>
+                    {e.note && <p className="text-xs text-slate-500">{e.note}</p>}
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-medium border-slate-200 bg-slate-50 text-slate-700 rounded-full px-2.5 py-0.5"
+                      >
+                        {e.category || "Umum"}
+                      </Badge>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2.5 text-xs rounded-lg text-rose-danger border-rose-200 hover:bg-rose-50 gap-1"
+                        onClick={() => setDeleteId(e.id)}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>Hapus</span>
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
 
             {!isPending && filtered.length > 0 && (

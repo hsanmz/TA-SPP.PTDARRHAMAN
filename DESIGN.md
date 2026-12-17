@@ -127,6 +127,24 @@ Ditetapkan di `:root` CSS aplikasi:
 
 ---
 
+### 2.4. Aset Brand Statis (Logo, Favicon, Manifest)
+
+Logo, favicon, dan manifest adalah **static asset**, bukan data dinamis. Semuanya disajikan dari `app/public/` dan dipetakan di `app/src/lib/brand.ts` (`BRAND_ASSETS`). Tidak ada tabel, kolom database, endpoint API, upload handler, maupun UI pengaturan logo/favicon di project ini.
+
+| Berkas (`app/public/`) | Ukuran | Dipakai di |
+|---|---|---|
+| `logo.png` | 1280×490 wordmark | `AuthCard` halaman login (`BRAND_ASSETS.logoUrl`) |
+| `brand-mark.png` | 512×512 mark persegi | Tile `BrandMark` sidebar, kop & watermark kuitansi resmi (`BRAND_ASSETS.faviconUrl`) |
+| `favicon.ico` | 16/32/48 multi-size | `<link rel="icon">` di `__root.tsx` |
+| `favicon-16x16.png`, `favicon-32x32.png`, `favicon-48x48.png` | PNG | Ikon tab browser |
+| `apple-touch-icon.png` | 180×180, latar ivory | Home screen iOS |
+| `icon-192.png`, `icon-512.png` | PNG, latar ivory | `site.webmanifest` (PWA) |
+| `site.webmanifest` | Manifest PWA (JSON) | `theme_color #1A6B47`, `background_color #F7F5F0`, ikon 192/512 |
+
+Untuk mengganti identitas visual, timpa berkas di `app/public/` lalu perbarui tabel ini. Jangan menambahkan mekanisme upload atau penyimpanan logo/favicon di database: keputusan arsitektur project menetapkan aset brand sebagai static asset.
+
+---
+
 ## 3. Sistem Tipografi (Typography)
 
 Tipografi disusun berjenjang dengan pembagian peran yang tegas antara branding institusi, judul struktural, isi data antarmuka, dan teks angka finansial:
@@ -271,7 +289,7 @@ components/
 │   ├── dashboard-shell.tsx       # Pembungkus responsif layar penuh
 │   ├── dashboard-header.tsx      # Topbar, counter pending verifikasi, info user
 │   ├── dashboard-sidebar.tsx     # Navigasi bertingkat berbasis peran (Admin vs Murid)
-│   └── brand-mark.tsx            # Logo institusi dinamis + nama pesantren
+│   └── brand-mark.tsx            # Mark institusi (brand-mark.png) + nama pesantren
 ├── spp/                          # Komponen spesifik modul SPP & Keuangan
 │   ├── spp-month-selector.tsx    # Pemilih rentang bulan interaktif (1-12 bulan)
 │   ├── spp-matrix-grid.tsx       # Matriks 12-bulan status pembayaran santri
@@ -404,46 +422,41 @@ $$\text{Saldo Akhir} = \text{Total Pembayaran Masuk (SPP + Tagihan)} - \text{Tot
 ## 9. Standar Desain Kuitansi & Dokumen Cetak
 
 > [!IMPORTANT]
-> **Ketentuan Khusus Format Kuitansi:**
-> Kuitansi pembayaran **TIDAK MENGGUNAKAN** ukuran kertas full A4 agar efisien, modern, dan mudah dibagikan. Kuitansi menggunakan format **Slip Kuitansi Digital (e-Receipt Card)** dan slip cetak kompak yang siap dikirim via WhatsApp atau dicetak ringkas. Format kertas A4 hanya dikhususkan untuk **Laporan Rekapitulasi Keuangan Tahunan**.
+> **Ketentuan Khusus Format Kuitansi (ISO A5 Landscape):**
+> Kuitansi pembayaran **TIDAK MENGGUNAKAN** ukuran kertas penuh A4 agar ringkas, autentik layaknya kuitansi resmi, dan hemat kertas. Kuitansi menggunakan standar fisik **ISO A5 Landscape (`210mm × 148mm`)** via kelas `.a5-receipt-page` (`@page receipt-a5`) dengan kop lembaga, watermark logo pesantren, kolom *Sudah terima dari*, *Uang sejumlah (terbilang)*, *Untuk pembayaran*, kotak *Jumlah*, QR verifikasi, dan pengesahan digital bagian keuangan. Format kertas A4 hanya dikhususkan untuk **Laporan Rekapitulasi Keuangan**.
 
-### 9.1. Format e-Receipt / Slip Kuitansi Digital (Kompak & Shareable)
+### 9.1. Format Kuitansi Resmi A5 Landscape (`OfficialReceiptCard`)
 
-Kuitansi pembayaran dirancang berbentuk kartu slip elegan dengan proporsi proporsional:
+Kuitansi pembayaran dirancang mengikuti tata letak kuitansi resmi Indonesia dalam proporsi A5 Landscape (`210mm × 148mm`):
 
 ```
-┌────────────────────────────────────────────────────────┐
-│             PESANTREN DIGITAL AR-RAHMAN                │
-│         بسم الله الرحمن الرحيم                         │
-│             KUITANSI PEMBAYARAN RESMI                  │
-├────────────────────────────────────────────────────────┤
-│ No. Kuitansi : KWT/2026/10/0142                        │
-│ Tanggal      : 21 Oktober 2026, 14:30 WIB              │
-│ Status       : LUNAS (Disetujui Panitia)               │
-├────────────────────────────────────────────────────────┤
-│ Nama Santri  : Muhammad Rayhan                         │
-│ NIS/NIP      : 202609012                               │
-│ Pembayaran   : SPP Periode Juli 2026 – Agustus 2026    │
-│ Metode       : Transfer Bank BSI (Kasir Online)        │
-├────────────────────────────────────────────────────────┤
-│ JUMLAH TOTAL : Rp 700.000                              │
-│ Terbilang    : Tujuh Ratus Ribu Rupiah                 │
-├────────────────────────────────────────────────────────┤
-│   [ QR Code ]        Tanda Tangan & Cap Digital:       │
-│  HMAC Security       Bagian Keuangan Ar-Rahman         │
-│  Verifikasi Sah      (Otomatis Diterbitkan Sistem)     │
-├────────────────────────────────────────────────────────┤
-│ [ Bagikan ke WhatsApp ]   [ Unduh Gambar / Slip PDF ]  │
-└────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│ ▓▓▓ (Garis Aksen Emerald — Gold — Emerald) ▓▓▓                       │
+│ [Logo] بسم الله الرحمن الرحيم                         KUITANSI       │
+│        PESANTREN TAHFIDZ QUR'AN DAN DIGITAL AR-RAHMAN  Bukti Resmi   │
+│        Alamat · Telp · Email               [No. KWT-...] [LUNAS/SAH] │
+│ ════════════════════════════════════════════════════════════════════ │
+│                                                                      │
+│ Sudah terima dari : Nama Santri (NIS · Kelas)                        │
+│ Uang sejumlah     : │ # Tujuh Ratus Ribu Rupiah #  (Terbilang)       │
+│ Untuk pembayaran  : Pembayaran SPP / Tagihan + Rincian Pokok/Infaq   │
+│ Metode & tanggal  : QRIS Instan / Kasir · Tanggal & Jam WIB          │
+│                           (Watermark Logo Lembaga)                   │
+│ ──────────────────────────────────────────────────────────────────── │
+│ JUMLAH DITERIMA           ┌────────┐              17 Desember 2026   │
+│ ┌─────────────────────┐   │   QR   │             Bagian Keuangan,    │
+│ │ Rp      700.000,-   │   │  Code  │         [✓ Terverifikasi]       │
+│ └─────────────────────┘   └────────┘        Nama Petugas / Bendahara │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-**Elemen Wajib Slip Kuitansi:**
-1. **Header Institusi:** Logo resolusi tinggi pesantren, nama yayasan, dan kaligrafi Basmalah (*Amiri font*).
-2. **Nomor Kuitansi Unik:** Menggunakan format monospace tebal `KWT/{YYYY}/{MM}/{XXXX}`.
-3. **Data Santri & Rincian Pembayaran:** Nama lengkap, NIS, alokasi bulan/jenis tagihan, metode bayar.
-4. **Nominal & Terbilang:** Angka nominal besar dalam format rupiah disertai kalimat terbilang bahasa Indonesia resmi.
-5. **Segel Keaslian Digital:** QR Code verifikasi berbasis token HMAC yang memvalidasi bahwa transaksi tercatat di database sekolah.
-6. **Aksi Instan:** Tombol satu klik *"Kirim ke WhatsApp Wali Santri"* dan tombol cetak slip kasir.
+**Elemen Wajib Kuitansi Resmi A5:**
+1. **Kop Lembaga:** Logo pesantren (`/brand-mark.png`), kaligrafi Basmalah (*Amiri font*), nama yayasan/pesantren dan kontak dari `school_settings`, serta garis ganda kop hijau zamrud & emas.
+2. **Watermark Logo Lembaga:** Logo pesantren (`/brand-mark.png`) transparan lembut di latar tengah kuitansi tanpa mengganggu keterbacaan teks.
+3. **Nomor Kuitansi & Status:** Monospace `KWT-YYYYMMDD-XXXXXX` beserta badge status `LUNAS` atau `CICILAN · SAH`.
+4. **Baris Kuitansi Baku:** *Sudah terima dari*, *Uang sejumlah* (otomatis dalam kalimat `terbilang` bahasa Indonesia), *Untuk pembayaran* (termasuk rincian pokok/infaq, sisa tagihan jika cicilan, dan catatan), serta *Metode & tanggal*.
+5. **Kotak Jumlah, QR Verifikasi & Pengesahan:** Kotak nominal `tabular-nums`, QR Code verifikasi publik, dan blok pengesahan Bagian Keuangan dengan nama petugas yang mengonfirmasi.
+6. **Aksi Instan:** Tombol kembali, **Cetak A5** (`@page { size: A5 landscape; margin: 0; }`), **WhatsApp**, dan **Salin Link**.
 
 ### 9.2. Dokumen Rekap Laporan Keuangan (Format ISO A4 Landscape)
 
@@ -457,7 +470,7 @@ Khusus laporan berkala yang ditujukan kepada pimpinan yayasan:
 
 ## 10. Aturan Wajib Desain & Aksesibilitas
 
-1. **Dynamic Branding Mandat:** Seluruh aset logo, favicon, nama pesantren, alamat, dan nomor kontak resmi wajib diambil secara dinamis dari database pengaturan sekolah (`SchoolSetting` / API backend). **Dilarang keras melakukan hardcode logo atau nama sekolah secara statis di template frontend.**
+1. **Sumber Aset Brand:** Logo, favicon, dan manifest adalah static asset dari `app/public/`, dipetakan di `app/src/lib/brand.ts` (`BRAND_ASSETS`), dan dirujuk dari `head()` di `app/src/routes/__root.tsx`; rincian berkas ada di bagian 2.4. Tidak ada mekanisme dynamic branding: tidak ada endpoint `/companyprofile/*`, kolom logo/favicon di `school_settings`, upload handler, maupun UI pengaturan aset brand.
 2. **Bebas Keterikatan Jenjang Kaku:** Desain antarmuka fleksibel dan tidak menampilkan batasan statis jenjang pendidikan tertentu, memastikan sistem dapat melayani seluruh santri Ar-Rahman secara menyeluruh.
 3. **Standar Aksesibilitas Kontras (WCAG AA):** Teks gelap di atas kanvas `ivory` wajib memiliki rasio kontras minimal `4.5:1` untuk teks reguler dan `3:1` untuk judul besar. Dilarang mengandalkan warna semata tanpa teks atau ikon pendukung.
 4. **Indikator Fokus Keyboard:** Semua kontrol input, tombol, dan link wajib memiliki focus ring zamrud yang tegas: `focus-visible:ring-2 focus-visible:ring-[#1A6B47] focus-visible:ring-offset-2`.
@@ -482,12 +495,11 @@ Sistem telah menyelesaikan migrasi desain visual menyeluruh (100% parity) dari r
 3. **AuthCard & Komponen Form:**
    - Kartu terpusat dengan lebar ramping dan seimbang (`max-w-[22rem]`, `rounded-2xl`, border tipis elegan, `shadow-xl`).
    - Garis aksen gradasi 1px di bagian atas kartu: `linear-gradient(90deg, #1A6B47, #D4A853)`.
-   - Logo dinamis via `useBrand(API_BASE)`.
-   - Judul *"Selamat Datang"* (`DM Sans`) dan subjudul *"Sistem PTDARRAHMAN"*.
-   - Badge pengenal resmi *"Akses Terbatas"* dengan ikon `ShieldCheck` emas (`#D4A853`) dan garis sayap emas halus (`color-mix`).
+   - Logo wordmark statis via `BRAND_ASSETS.logoUrl` (`/logo.png`).
+   - Judul *"Selamat Datang"* (`DM Sans`) dan subjudul *"payptd"*.
    - Input field berikon: `User` untuk Email / Username, `Lock` untuk Kata Sandi, dan tombol switch `Eye`/`EyeOff` untuk melihat sandi.
    - Tombol submit *"Masuk"* dengan spinner status memproses beranimasi, serta feedback status error responsif.
-   - Tautan *"Lupa username/password?"* dengan animasi geser halus (*slide transition*) membuka formulir pemulihan akun `AuthRecoveryForm` di dalam kartu yang sama.
+   - Tidak ada tautan pemulihan mandiri (*lupa password*) di kartu login. Pemulihan akun dilakukan administrator, sedangkan pengguna yang sudah login mengganti sandi di halaman Profil.
 
 ### 11.2. Halaman Profil Terpadu (`/profil`)
 1. **Struktur Grid Dua Kolom:**
@@ -505,6 +517,8 @@ Sistem telah menyelesaikan migrasi desain visual menyeluruh (100% parity) dari r
 ### 11.3. Integrasi Ubah Sandi & Penghapusan Dialog Terpisah
 - Fitur ganti kata sandi kini sepenuhnya menyatu di dalam halaman Profil (`/profil`).
 - Tombol gembok terpisah di header dan modal dialog `PasswordDialog` telah dihapus dari `AppShell`, memastikan alur navigasi satu pintu yang bersih dan konsisten.
+- Penggantian sandi mewajibkan sandi lama, menolak sandi baru yang sama dengan sandi lama, dan otomatis mencabut seluruh sesi lain milik pengguna. Sesi yang sedang dipakai tetap aktif.
+- Reset sandi oleh Superadmin melalui menu Pengguna mencabut seluruh sesi pengguna yang direset.
 
 ### 11.4. Pembersihan Artefak Lovable
 - Seluruh artefak identitas, komentar template, berkas plan `.lovable/`, dan modul `lovable-error-reporting.ts` telah dibersihkan secara tuntas dari repositori.
@@ -520,7 +534,7 @@ Komponen navigasi dashboard dan layout chrome disinkronkan 100% identik dengan p
    - Tombol toggle collapse berbentuk lingkaran floating di batas kanan header sidebar dengan ikon chevron berputar 180°.
 2. **Header Sidebar & BrandMark (`BrandMark`):**
    - Header sidebar menyajikan identitas brand dinamis: nama lembaga `"PTDARRAHMAN"`, indikator titik hijau emerald bercahaya (`bg-emerald-primary shadow-[0_0_4px_rgba(26,107,71,0.5)]`), dan subtitle dinamis (`SPP Admin · Semester ...`, `Superadmin`, atau `Portal Wali`).
-   - `BrandMark`: menampilkan gambar logo/favicon resmi sekolah (`/logo.png` / `useBrand`), dan bila kosong menyediakan fallback monogram kaligrafi Arab `"ار"` (Ar-Rahman) di atas tile gradient emerald mewah (`bg-gradient-to-br from-primary to-[#145337]`).
+   - `BrandMark`: menampilkan mark resmi sekolah (`/brand-mark.png` via `BRAND_ASSETS.faviconUrl`), dan bila kosong menyediakan fallback monogram kaligrafi Arab `"ار"` (Ar-Rahman) di atas tile gradient emerald mewah (`bg-gradient-to-br from-primary to-[#145337]`).
 3. **Header Utama Minimalis & Bersih (`DashboardHeader`):**
    - Bar navigasi atas sticky dengan latar belakang kaca putih transparan (`bg-white/70 backdrop-blur-xl border-b border-border h-14`).
    - Tombol burger menu untuk membuka navigasi di layar mobile (`md:hidden`).
@@ -540,21 +554,23 @@ Komponen navigasi dashboard dan layout chrome disinkronkan 100% identik dengan p
 ### 11.6. Paritas Desain UI Seluruh Halaman Operasional (100% Parity with Project PPDB)
 Seluruh halaman antarmuka operasional telah dirender ulang mengadopsi standar visual, tata letak, komponen toolbar, kartu metrik, dan tabel data yang sama persis dengan `project-ppdb` (`apps/ppdb` dan `apps/superadmin`):
 1. **Kuitansi Publik & Admin (`/kuitansi/$nomor`):**
-   - Mengadopsi komponen `OfficialReceiptCard` resmi berheader gradasi zamrud pekat (`bg-emerald-950 bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-950`), watermark `ShieldCheck` perisai islami, rincian pembayaran, QR code verifikasi instan, serta toolbar aksi di bagian atas (Kembali, Cetak Slip, Bagikan WhatsApp, dan Salin Link).
+   - Menggunakan komponen `OfficialReceiptCard` berformat standar kertas **ISO A5 Landscape (`210mm × 148mm`)** ala kuitansi resmi Indonesia: kop lembaga dengan logo `/brand-mark.png`, garis ganda emerald-gold, watermark logo pesantren di latar tengah, baris *Sudah terima dari*, *Uang sejumlah (terbilang)*, *Untuk pembayaran*, kotak *Jumlah*, QR code verifikasi instan, serta blok pengesahan Bagian Keuangan dan toolbar aksi (Kembali, Cetak A5, WhatsApp, Salin Link).
 2. **Manajemen Tagihan (`/tagihan`):**
    - Mengadopsi arsitektur `DataPendaftarPage` & `PembayaranFormulirPage`: kartu ringkasan `PageHeaderCard` (Total Tagihan, Belum Lunas, Lunas, Total Nilai), pill filter status (`Semua`, `Belum Bayar`, `Cicilan`, `Lunas`, `Dibatalkan`), pill filter jenis (`Semua`, `SPP`, `Non-SPP`, `Event`), `ToolbarCard` terintegrasi tombol aksi *"Tagihan Non-SPP"*, tabel data berheader `bg-emerald-primary/5 text-[11px] font-bold uppercase`, progres bar cicilan, dan badge status berseri dot warna.
 3. **Monitoring Pembayaran (`/pembayaran`):**
-   - Mengadopsi tata letak `PembayaranFormulirPage` 1:1: `PageHeaderCard` (Total Transaksi, Perlu Verifikasi dengan pulse indicator, Dikonfirmasi Sah, Penerimaan Terverifikasi), pill status filter, `ToolbarCard` dengan aksi *"Catat Pembayaran"*, tabel transaksi lengkap (No. Kuitansi, Santri, Nominal + Infaq, Metode, Status Badge, Bukti Transfer preview button, dan Aksi Konfirmasi/Tolak/Batal/Kuitansi).
+   - Mengadopsi tata letak `PembayaranFormulirPage`: `PageHeaderCard` (Total Transaksi, Perlu Verifikasi dengan pulse indicator, Dikonfirmasi Sah, Penerimaan Terverifikasi), pill status filter & pill kanal dana (`Semua Metode`, `Tunai`, `Transfer (Rekening)`, `Payment Gateway`), `ToolbarCard`, pemilih kanal manual (**Tunai** atau **Transfer (Rekening)**) pada modal *Catat Pembayaran Manual*, tabel desktop terstruktur (`hidden md:block`) dan kartu mobile mandiri (`md:hidden`) lengkap dengan tombol aksi langsung (`Bukti`, `Konfirmasi`, `Tolak`, `Kuitansi`, `Void`).
 4. **Data Wali Murid (`/orang-tua`):**
    - Mengadopsi tata letak `UsersPage`: `PageHeaderCard` metrik wali terdaftar & akun login, `ToolbarCard` pencarian terpadu, tabel data (Avatar inisial, username `@wali`, kontak WhatsApp/email, pill badges santri terhubung dengan tombol unlink `X`, status akun login tersambung/belum, dan aksi tautkan akun / hapus).
 5. **Pengeluaran Operasional (`/pengeluaran`):**
-   - Mengadopsi tabel akuntansi PPDB: `PageHeaderCard` beban kas, catatan pembukuan, kategori pengeluaran, `ToolbarCard` dengan filter dropdown kategori, tabel pengeluaran (Keperluan, Kategori Badge, Tanggal, Nominal minus merah `-Rp`, dan tombol hapus).
+   - Mengadopsi tabel akuntansi PPDB: `PageHeaderCard` beban kas, catatan pembukuan, kategori pengeluaran, `ToolbarCard` dengan filter dropdown kategori, tabel desktop (`hidden md:block`) dan kartu mobile (`md:hidden`) tanpa scroll horizontal.
 6. **Event & Kegiatan Santri (`/event`):**
    - Mengadopsi kartu gelombang PPDB: `PageHeaderCard` ringkasan dana kegiatan, `ToolbarCard`, grid kartu modern beranimasi hover dengan progress bar pelunasan santri, target nominal, badge jumlah peserta, batas waktu deadline, dan link cepat ke rincian tagihan.
 7. **Data & Detail Siswa (`/siswa` dan `/siswa/$studentId`):**
    - Tabel santri dengan header `bg-emerald-primary/5`, badge status berindikator dot (`Aktif` hijau, `Alumni` biru, `Nonaktif` abu-abu), avatar inisial, dan rincian profil dua semester (Ganjil & Genap) 12 bulan peta status SPP.
-8. **Kelola Pengguna & Laporan Keuangan (`/pengguna` dan `/laporan`):**
-   - Tabel pengguna staf bergaya superadmin PPDB dengan pill badge peran (`Superadmin` ungu, `Admin` emerald), dialog modal modern, dan laporan keuangan terpadu dengan kartu metrik statistik, diagram donat, breakdown pos anggaran, serta cetak langsung.
+8. **Kelola Pengguna, Laporan Keuangan & Arsip (`/pengguna`, `/laporan`, `/arsip`):**
+   - Pengguna staf bergaya superadmin PPDB dengan pill badge peran (`Superadmin` ungu, `Admin` emerald).
+   - Laporan keuangan (`/laporan`) mendukung filter **Keseluruhan** dan **Per Semester**, menampilkan kartu & tabel rekapitulasi per kanal (`Tunai`, `Transfer Rekening`, `Payment Gateway`), kartu **Rincian Dana Infaq per Kanal**, diagram donat & breakdown terformat Rupiah, daftar pengeluaran responsif desktop/mobile, serta ekspor Excel dan cetak PDF.
+   - Halaman Arsip (`/arsip`) menampilkan tagihan & siswa terarsip dengan modal detail *read-only* di dalam halaman Arsip beserta aksi **Pulihkan** (*restore*) agar pengguna tidak berpindah keluar ke halaman aktif.
 
 ---
 

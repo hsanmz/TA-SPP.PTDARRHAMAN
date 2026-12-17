@@ -49,10 +49,67 @@ export function getD1Storage(): D1DatabaseLike | null {
   return null;
 }
 
+function getEnvVar(name: string): string | undefined {
+  const env = getServerEnv();
+  const fromEnv = env?.[name];
+  if (typeof fromEnv === "string" && fromEnv.trim()) return fromEnv.trim();
+  const fromProcess = process.env[name];
+  return fromProcess?.trim() || undefined;
+}
+
+async function sha1Hex(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function uploadToCloudinary(dataUrl: string): Promise<string | null> {
+  const rawUrl = getEnvVar("CLOUDINARY_URL");
+  if (!rawUrl) return null;
+
+  const match = rawUrl.match(/^cloudinary:\/\/([^:]+):([^@]+)@(.+)$/);
+  if (!match) {
+    console.error("[storage] format CLOUDINARY_URL tidak valid.");
+    return null;
+  }
+
+  const [, apiKey, apiSecret, cloudName] = match;
+  if (!apiKey || !apiSecret || !cloudName) return null;
+
+  try {
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const folder = "payptd/proofs";
+    const signature = await sha1Hex(`folder=${folder}&timestamp=${timestamp}${apiSecret}`);
+
+    const form = new FormData();
+    form.append("file", dataUrl);
+    form.append("api_key", apiKey);
+    form.append("timestamp", timestamp);
+    form.append("folder", folder);
+    form.append("signature", signature);
+
+    const res = await fetch(
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
+      { method: "POST", body: form },
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      console.error("[storage] gagal upload ke Cloudinary:", res.status, errText);
+      return null;
+    }
+    const body = (await res.json()) as { secure_url?: string };
+    return body.secure_url || null;
+  } catch (err) {
+    console.error("[storage] error upload Cloudinary:", err);
+    return null;
+  }
+}
+
 /**
- * Menyimpan data bukti pembayaran ke Cloudflare D1 (jika binding DB_STORAGE tersedia).
- * Jika D1 belum terhubung (misal saat run dev lokal), mengembalikan dataUrl langsung sebagai fallback.
- * Mengembalikan relative URL: "/api/proofs/{id}" atau dataUrl.
+ * Menyimpan data bukti pembayaran ke Cloudinary (jika CLOUDINARY_URL tersedia),
+ * atau ke Cloudflare D1 (jika binding DB_STORAGE tersedia).
+ * Jika keduanya belum terhubung (misal saat run dev lokal), mengembalikan dataUrl langsung sebagai fallback.
  */
 export async function persistProof(
   dataUrlOrUrl: string | null | undefined,
@@ -61,6 +118,11 @@ export async function persistProof(
   // Jika sudah berupa URL biasa, tidak perlu diapa-apakan
   if (!dataUrlOrUrl.startsWith("data:image/")) {
     return dataUrlOrUrl;
+  }
+
+  const cloudinaryUrl = await uploadToCloudinary(dataUrlOrUrl);
+  if (cloudinaryUrl) {
+    return cloudinaryUrl;
   }
 
   const d1 = getD1Storage();

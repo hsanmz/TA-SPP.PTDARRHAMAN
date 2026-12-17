@@ -84,3 +84,28 @@ export const db = new Proxy({} as ReturnType<typeof drizzleWeb<typeof schema>>, 
 });
 
 export type Db = typeof db;
+
+/**
+ * Menjalankan operasi database dalam transaksi pada SQLite lokal.
+ * Pada Cloudflare D1, SQL `BEGIN`/`COMMIT` tidak didukung sehingga callback
+ * dijalankan langsung menggunakan instance `db` utama.
+ */
+export async function withTransaction<T>(fn: (tx: Db) => Promise<T>): Promise<T> {
+  if (getD1Binding()) {
+    return fn(db);
+  }
+  return getDb().transaction((tx) => fn(tx as unknown as Db));
+}
+
+/**
+ * Memecah array menjadi batch kecil agar query SQL (multi-row INSERT / IN (...))
+ * tidak melebihi batas 100 bound parameters per statement pada Cloudflare D1.
+ */
+export function chunkArray<T>(items: T[], size: number): T[][] {
+  if (size <= 0 || items.length <= size) return items.length ? [items] : [];
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}

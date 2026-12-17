@@ -19,9 +19,6 @@ export type { BreakdownRow } from "./BreakdownCard";
 export { default as SegmentedBar } from "./SegmentedBar";
 export type { SegmentedItem } from "./SegmentedBar";
 
-export { default as ActivityLogsCard } from "./ActivityLogsCard";
-export type { AuditLogItem } from "./ActivityLogsCard";
-
 export { default as GrowthChartCard } from "./GrowthChartCard";
 export type { GrowthPoint } from "./GrowthChartCard";
 

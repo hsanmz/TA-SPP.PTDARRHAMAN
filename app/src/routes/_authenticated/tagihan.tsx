@@ -1,30 +1,36 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
   Archive,
   Banknote,
+  CalendarHeart,
   CheckCircle2,
+  ChevronRight,
   Clock,
-  Eye,
   FileText,
   Plus,
   Receipt,
-  RotateCcw,
-  Sparkles,
+  Users,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import {
-  listInvoices,
+  listGroupedInvoices,
   listInvoicePayments,
   createNonSppInvoice,
   archiveInvoice,
+  type GroupedInvoiceRow,
 } from "@/lib/api/invoices";
+import { listBillCategories } from "@/lib/api/entities";
+import { createEvent } from "@/lib/api/events";
 import { listStudentsMin } from "@/lib/api/students";
 import { useAuth } from "@/lib/useAuth";
 import { rupiah, tanggal, tanggalJam } from "@/lib/format";
+import { paymentChannelBadgeClass, paymentChannelShortLabel } from "@/lib/payment-channel";
+import { MAX_AMOUNT, MAX_NOTE, MAX_TITLE } from "@/lib/validation";
 import { Button } from "@/components/ui/button";
+import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -50,19 +56,27 @@ export const Route = createFileRoute("/_authenticated/tagihan")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Tagihan — SPP Digital" },
+      { title: "Tagihan — PayPTD" },
       {
         name: "description",
         content: "Tagihan SPP otomatis dan tagihan non-SPP yang dibuat manual.",
       },
-      { property: "og:title", content: "Tagihan — SPP Digital" },
+      { property: "og:title", content: "Tagihan — PayPTD" },
       { property: "og:description", content: "Tagihan SPP otomatis dan tagihan non-SPP manual." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Tagihan,
+  component: TagihanRouteShell,
 });
+
+function TagihanRouteShell() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (pathname !== "/tagihan" && pathname !== "/tagihan/") {
+    return <Outlet />;
+  }
+  return <Tagihan />;
+}
 
 const PAGE_SIZE = 15;
 
@@ -74,12 +88,11 @@ const statusLabel: Record<string, string> = {
   archived: "Diarsipkan",
 };
 
-type TypeFilter = "all" | "spp" | "non_spp" | "event";
+type TypeFilter = "all" | "non_spp" | "event";
 type StatusFilter = "all" | "unpaid" | "partial" | "paid" | "cancelled";
 
 const typeFilters: [TypeFilter, string][] = [
   ["all", "Semua Jenis"],
-  ["spp", "SPP Bulanan"],
   ["non_spp", "Non-SPP"],
   ["event", "Kegiatan / Event"],
 ];
@@ -94,21 +107,38 @@ const statusFilters: [StatusFilter, string][] = [
 
 function Tagihan() {
   const { role, isAdmin, user } = useAuth();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
+  const [openEvent, setOpenEvent] = useState(false);
+  const [studentPickSearch, setStudentPickSearch] = useState("");
   const [detailId, setDetailId] = useState<string | null>(null);
   const [archiveId, setArchiveId] = useState<string | null>(null);
 
   const [form, setForm] = useState({
-    student_id: "",
+    category_id: "",
+    student_ids: [] as string[],
     title: "",
     amount: "",
     description: "",
     allow_installment: false,
+    min_installment: "",
+  });
+
+  const [eventForm, setEventForm] = useState({
+    category_id: "",
+    name: "",
+    description: "",
+    total_amount: "",
+    deadline: "",
+    target: "all" as "all" | "class",
+    class_names: [] as string[],
+    allow_installment: true,
+    min_installment: "",
   });
 
   const { data: students = [] } = useQuery({
@@ -116,14 +146,34 @@ function Tagihan() {
     queryFn: () => listStudentsMin(),
   });
 
+  const classOptions = Array.from(
+    students.reduce((map, s) => {
+      const cls = s.class_name?.trim();
+      if (!cls) return map;
+      const list = map.get(cls);
+      if (list) list.push(s.id);
+      else map.set(cls, [s.id]);
+      return map;
+    }, new Map<string, string[]>()),
+  )
+    .sort(([a], [b]) => a.localeCompare(b, "id", { numeric: true }))
+    .map(([className, ids]) => ({ className, ids }));
+
+  const { data: billCategories = [] } = useQuery({
+    queryKey: ["bill-categories"],
+    queryFn: () => listBillCategories(),
+  });
+  const activeCategories = billCategories.filter((c) => c.is_active);
+
   const { data, isPending, refetch, isFetching } = useQuery({
     queryKey: ["invoices", page, typeFilter, statusFilter, search],
     queryFn: () =>
-      listInvoices({
+      listGroupedInvoices({
         data: {
           page,
           pageSize: PAGE_SIZE,
           type: typeFilter,
+          excludeSpp: true,
           status: statusFilter,
           search: search || undefined,
         },
@@ -140,22 +190,65 @@ function Tagihan() {
     mutationFn: () =>
       createNonSppInvoice({
         data: {
-          student_id: form.student_id,
+          student_ids: form.student_ids,
           title: form.title.trim(),
           amount: Number(form.amount) || 0,
           description: form.description.trim() || undefined,
           allow_installment: form.allow_installment,
+          min_installment:
+            form.allow_installment && Number(form.min_installment) > 0
+              ? Number(form.min_installment)
+              : null,
         },
       }),
-    onSuccess: () => {
-      toast.success("Tagihan non-SPP berhasil dibuat");
+    onSuccess: (res) => {
+      toast.success(`Tagihan non-SPP berhasil dibuat untuk ${res.count} santri`);
       setOpen(false);
+      setStudentPickSearch("");
       setForm({
-        student_id: "",
+        category_id: "",
+        student_ids: [],
         title: "",
         amount: "",
         description: "",
         allow_installment: false,
+        min_installment: "",
+      });
+      void qc.invalidateQueries({ queryKey: ["invoices"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const createEv = useMutation({
+    mutationFn: () =>
+      createEvent({
+        data: {
+          name: eventForm.name.trim(),
+          description: eventForm.description.trim() || undefined,
+          total_amount: Number(eventForm.total_amount) || 0,
+          deadline: eventForm.deadline || null,
+          target: eventForm.target,
+          class_names: eventForm.target === "class" ? eventForm.class_names : undefined,
+          allow_installment: eventForm.allow_installment,
+          min_installment:
+            eventForm.allow_installment && Number(eventForm.min_installment) > 0
+              ? Number(eventForm.min_installment)
+              : null,
+        },
+      }),
+    onSuccess: (res) => {
+      toast.success(`Event berhasil dibuat untuk ${res.count} santri aktif`);
+      setOpenEvent(false);
+      setEventForm({
+        category_id: "",
+        name: "",
+        description: "",
+        total_amount: "",
+        deadline: "",
+        target: "all",
+        class_names: [],
+        allow_installment: true,
+        min_installment: "",
       });
       void qc.invalidateQueries({ queryKey: ["invoices"] });
     },
@@ -183,10 +276,9 @@ function Tagihan() {
   const totalInvoices = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalInvoices / PAGE_SIZE));
 
-  const unpaidCount = rows.filter((r) => r.status === "unpaid").length;
-  const partialCount = rows.filter((r) => r.status === "partial").length;
-  const paidCount = rows.filter((r) => r.status === "paid").length;
-  const totalNominal = rows.reduce((acc, r) => acc + (r.amount || 0), 0);
+  const unpaidCount = data?.summary.unpaidOrPartialCount ?? 0;
+  const paidCount = data?.summary.paidCount ?? 0;
+  const totalNominal = data?.summary.totalTarget ?? 0;
 
   if (role && !isAdmin) {
     return (
@@ -210,13 +302,23 @@ function Tagihan() {
           loading={isPending}
           docKey="spp-tagihan"
           action={
-            <Button
-              onClick={() => setOpen(true)}
-              className="h-10 rounded-full px-4 text-xs sm:text-sm font-semibold gap-1.5 shadow-sm"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Tagihan Non-SPP</span>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setOpenEvent(true)}
+                className="h-10 rounded-full px-4 text-xs sm:text-sm font-semibold gap-1.5 bg-white shadow-sm"
+              >
+                <CalendarHeart className="h-4 w-4 text-purple-600" />
+                <span>Buat Event</span>
+              </Button>
+              <Button
+                onClick={() => setOpen(true)}
+                className="h-10 rounded-full px-4 text-xs sm:text-sm font-semibold gap-1.5 shadow-sm"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Tagihan Non-SPP</span>
+              </Button>
+            </div>
           }
           blocks={[
             {
@@ -228,19 +330,19 @@ function Tagihan() {
             {
               icon: Clock,
               label: "Belum Lunas",
-              value: `${unpaidCount + partialCount} tagihan`,
-              active: unpaidCount + partialCount > 0,
-              pulse: unpaidCount + partialCount > 0,
+              value: `${unpaidCount} tagihan`,
+              active: unpaidCount > 0,
+              pulse: unpaidCount > 0,
             },
             {
               icon: CheckCircle2,
-              label: "Lunas (Halaman Ini)",
+              label: "Lunas",
               value: `${paidCount} tagihan`,
               active: paidCount > 0,
             },
             {
               icon: Banknote,
-              label: "Total Nilai Halaman",
+              label: "Total Target",
               value: rupiah(totalNominal),
               active: true,
             },
@@ -311,31 +413,30 @@ function Tagihan() {
           refreshing={isFetching}
         />
 
-        {/* Table Data Tagihan */}
+        {/* Table Data Tagihan — Tanpa scroll horizontal di desktop & mobile */}
         <Card className="overflow-hidden rounded-2xl border-slate-100 bg-white shadow-sm">
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm min-w-[850px]">
+            <div className="hidden md:block">
+              <table className="w-full text-sm">
                 <thead className="bg-emerald-primary/5 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="py-3 px-4 text-left whitespace-nowrap">Tagihan & Siswa</th>
+                    <th className="py-3 px-4 text-left whitespace-nowrap">Tagihan</th>
                     <th className="py-3 px-4 text-left whitespace-nowrap">Jenis</th>
-                    <th className="py-3 px-4 text-left whitespace-nowrap">Nominal & Progres</th>
+                    <th className="py-3 px-4 text-left whitespace-nowrap">Target & Progres</th>
                     <th className="py-3 px-4 text-left whitespace-nowrap">Status</th>
-                    <th className="py-3 px-4 text-left whitespace-nowrap">Tanggal Dibuat</th>
-                    <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
+                    <th className="py-3 px-4 text-left whitespace-nowrap">Dibuat</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {isPending ? (
                     Array.from({ length: 6 }).map((_, idx) => (
                       <tr key={idx} className="animate-pulse">
-                        <td colSpan={6} className="py-4 px-4 h-14 bg-slate-50/50" />
+                        <td colSpan={5} className="py-4 px-4 h-14 bg-slate-50/50" />
                       </tr>
                     ))
                   ) : rows.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-12">
+                      <td colSpan={5} className="py-12">
                         <EmptyState
                           icon={FileText}
                           title={search ? "Tidak ada tagihan yang cocok" : "Belum ada data tagihan"}
@@ -351,35 +452,63 @@ function Tagihan() {
                     </tr>
                   ) : (
                     rows.map((i) => {
-                      const st = getStudent(i.student_id);
-                      const pct = i.amount
-                        ? Math.min(100, Math.round((i.paid_amount / i.amount) * 100))
-                        : 0;
+                      const openRowDetail = () => {
+                        if (i.type === "spp") {
+                          setDetailId(i.id);
+                        } else {
+                          void navigate({
+                            to: "/tagihan/$tagihanId",
+                            params: { tagihanId: i.id },
+                          });
+                        }
+                      };
 
                       return (
                         <tr
-                          key={i.id}
+                          key={`${i.type}-${i.id}`}
                           className="hover:bg-slate-50/80 cursor-pointer transition-colors group"
-                          onClick={() => setDetailId(i.id)}
+                          onClick={openRowDetail}
                         >
-                          <td className="py-3 px-4">
-                            <div className="font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors">
-                              {i.title}
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors">
+                                {i.title}
+                              </span>
+                              {i.isGroup && (
+                                <ChevronRight className="h-3.5 w-3.5 text-slate-300 group-hover:text-emerald-600 transition-colors" />
+                              )}
                             </div>
-                            <div className="text-xs text-muted-foreground mt-0.5">
-                              {st?.full_name ?? nama(i.student_id)}
-                              {st?.nis && (
-                                <span className="font-mono text-slate-500 ml-1">
-                                  · NIS {st.nis}
+                            {i.isGroup ? (
+                              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground mt-0.5">
+                                <span className="inline-flex items-center gap-1 font-medium text-slate-600">
+                                  <Users className="h-3 w-3 text-slate-400" />
+                                  {i.studentCount} santri
                                 </span>
-                              )}
-                              {st?.class_name && (
-                                <span className="text-slate-400 ml-1">· Kelas {st.class_name}</span>
-                              )}
-                            </div>
+                                <span>· {rupiah(i.unitAmount)} / santri</span>
+                                {i.paidCount > 0 && (
+                                  <span className="text-emerald-700 font-medium">
+                                    · {i.paidCount}/{i.studentCount} lunas
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="text-xs text-muted-foreground mt-0.5">
+                                {i.student_name ?? (i.student_id ? nama(i.student_id) : "Santri")}
+                                {i.student_nis && (
+                                  <span className="font-mono text-slate-500 ml-1">
+                                    · NIS {i.student_nis}
+                                  </span>
+                                )}
+                                {i.class_name && (
+                                  <span className="text-slate-400 ml-1">
+                                    · Kelas {i.class_name}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </td>
 
-                          <td className="py-3 px-4">
+                          <td className="py-3.5 px-4">
                             <Badge
                               variant="outline"
                               className={cn(
@@ -399,57 +528,31 @@ function Tagihan() {
                             </Badge>
                           </td>
 
-                          <td className="py-3 px-4">
+                          <td className="py-3.5 px-4">
                             <div className="font-semibold font-mono text-slate-900">
-                              {rupiah(i.amount)}
+                              {rupiah(i.totalTarget)}
                             </div>
-                            <div className="w-36 mt-1.5 space-y-1">
-                              <Progress value={pct} className="h-1.5" />
+                            <div className="w-40 mt-1.5 space-y-1">
+                              <Progress value={i.progressPct} className="h-1.5" />
                               <div className="flex items-center justify-between text-[10px] text-slate-500">
-                                <span>{rupiah(i.paid_amount)}</span>
-                                <span className="font-semibold">{pct}%</span>
+                                <span>{rupiah(i.totalPaid)}</span>
+                                <span className="font-semibold">{i.progressPct}%</span>
                               </div>
                             </div>
                           </td>
 
-                          <td className="py-3 px-4">
+                          <td className="py-3.5 px-4">
                             <PaymentStatusBadge status={i.status} label={statusLabel[i.status]} />
                           </td>
 
-                          <td className="py-3 px-4 text-xs text-muted-foreground">
+                          <td className="py-3.5 px-4 text-xs text-muted-foreground whitespace-nowrap">
                             <div>{tanggal(i.created_at)}</div>
                             {i.allow_installment && (
                               <span className="inline-block mt-0.5 text-[10px] text-amber-700 font-medium">
-                                Bisa dicicil
+                                Cicilan
+                                {i.min_installment ? ` min. ${rupiah(i.min_installment)}` : ""}
                               </span>
                             )}
-                          </td>
-
-                          <td className="py-3 px-4 text-right">
-                            <div
-                              className="flex items-center justify-end gap-1.5"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 px-2.5 text-xs rounded-lg gap-1 text-slate-700 hover:text-emerald-700 hover:bg-slate-50"
-                                onClick={() => setDetailId(i.id)}
-                              >
-                                <Eye className="h-3.5 w-3.5" />
-                                <span>Detail</span>
-                              </Button>
-
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 px-2 text-xs rounded-lg text-rose-danger hover:bg-rose-50 hover:text-rose-700"
-                                onClick={() => setArchiveId(i.id)}
-                                title="Arsipkan tagihan"
-                              >
-                                <Archive className="h-3.5 w-3.5" />
-                              </Button>
-                            </div>
                           </td>
                         </tr>
                       );
@@ -459,6 +562,63 @@ function Tagihan() {
               </table>
             </div>
 
+            {/* Mobile Card View */}
+            <div className="divide-y divide-slate-100 md:hidden">
+              {isPending ? (
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <div key={idx} className="p-4 h-24 animate-pulse bg-slate-50/50" />
+                ))
+              ) : rows.length === 0 ? (
+                <div className="p-6">
+                  <EmptyState
+                    icon={FileText}
+                    title={search ? "Tidak ada tagihan yang cocok" : "Belum ada data tagihan"}
+                    description={
+                      search
+                        ? "Coba kata kunci pencarian lain."
+                        : "Buat tagihan Non-SPP atau Event baru."
+                    }
+                    actionLabel={search ? undefined : "Buat Tagihan Non-SPP"}
+                    onAction={search ? undefined : () => setOpen(true)}
+                  />
+                </div>
+              ) : (
+                rows.map((i) => (
+                  <button
+                    key={`${i.type}-${i.id}`}
+                    type="button"
+                    onClick={() =>
+                      i.type === "spp"
+                        ? setDetailId(i.id)
+                        : void navigate({ to: "/tagihan/$tagihanId", params: { tagihanId: i.id } })
+                    }
+                    className="w-full text-left p-4 space-y-2.5 hover:bg-slate-50 transition-colors"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 truncate">{i.title}</div>
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          {i.isGroup
+                            ? `${i.studentCount} santri · ${rupiah(i.unitAmount)}/santri`
+                            : (i.student_name ?? "Santri")}
+                        </div>
+                      </div>
+                      <PaymentStatusBadge status={i.status} label={statusLabel[i.status]} />
+                    </div>
+                    <div className="space-y-1">
+                      <Progress value={i.progressPct} className="h-1.5" />
+                      <div className="flex items-center justify-between text-[11px] font-mono text-slate-600">
+                        <span>Terkumpul {rupiah(i.totalPaid)}</span>
+                        <span>
+                          {rupiah(i.totalTarget)} ({i.progressPct}%)
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+
             {!isPending && rows.length > 0 && (
               <PaginationControls page={page} totalPages={totalPages} onPageChange={setPage} />
             )}
@@ -466,7 +626,7 @@ function Tagihan() {
         </Card>
       </div>
 
-      {/* Modal Buat Tagihan Non-SPP */}
+      {/* Modal Buat Tagihan Non-SPP (1 atau Beberapa Siswa) */}
       <Modal
         isOpen={open}
         onClose={() => setOpen(false)}
@@ -484,29 +644,163 @@ function Tagihan() {
             <Button
               className="rounded-full px-5"
               onClick={() => create.mutate()}
-              disabled={create.isPending || !form.student_id || !form.title || !form.amount}
+              disabled={
+                create.isPending ||
+                form.student_ids.length === 0 ||
+                !form.title.trim() ||
+                Number(form.amount) <= 0 ||
+                Number(form.amount) > MAX_AMOUNT
+              }
             >
-              {create.isPending ? "Menyimpan..." : "Simpan Tagihan"}
+              {create.isPending
+                ? "Menyimpan..."
+                : `Simpan Tagihan (${form.student_ids.length} santri)`}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs font-semibold text-slate-700">
+                Pilih Santri ({form.student_ids.length} dipilih)
+              </Label>
+              <div className="flex items-center gap-2 text-[11px]">
+                <button
+                  type="button"
+                  className="font-semibold text-emerald-700 hover:underline cursor-pointer"
+                  onClick={() => setForm({ ...form, student_ids: students.map((s) => s.id) })}
+                >
+                  Pilih Semua
+                </button>
+                <span className="text-slate-300">|</span>
+                <button
+                  type="button"
+                  className="font-semibold text-slate-500 hover:underline cursor-pointer"
+                  onClick={() => setForm({ ...form, student_ids: [] })}
+                >
+                  Kosongkan
+                </button>
+              </div>
+            </div>
+            {classOptions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-slate-500 font-medium mr-0.5">Per Kelas:</span>
+                {classOptions.map(({ className, ids }) => {
+                  const selectedSet = new Set(form.student_ids);
+                  const allInClassSelected =
+                    ids.length > 0 && ids.every((id) => selectedSet.has(id));
+                  return (
+                    <button
+                      key={className}
+                      type="button"
+                      onClick={() => {
+                        const next = new Set(form.student_ids);
+                        if (allInClassSelected) {
+                          for (const id of ids) next.delete(id);
+                        } else {
+                          for (const id of ids) next.add(id);
+                        }
+                        setForm({ ...form, student_ids: Array.from(next) });
+                      }}
+                      className={cn(
+                        "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer",
+                        allInClassSelected
+                          ? "border-emerald-primary bg-emerald-primary text-white"
+                          : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60",
+                      )}
+                    >
+                      Kelas {className} ({ids.length})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <Input
+              placeholder="Cari nama atau NIS santri..."
+              className="rounded-xl h-9 text-xs"
+              value={studentPickSearch}
+              onChange={(e) => setStudentPickSearch(e.target.value)}
+            />
+            <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 bg-slate-50/40">
+              {students
+                .filter((s) => {
+                  const q = studentPickSearch.toLowerCase();
+                  return (
+                    !q ||
+                    s.full_name.toLowerCase().includes(q) ||
+                    s.nis.toLowerCase().includes(q) ||
+                    (s.class_name ?? "").toLowerCase().includes(q)
+                  );
+                })
+                .map((s) => {
+                  const checked = form.student_ids.includes(s.id);
+                  return (
+                    <label
+                      key={s.id}
+                      className="flex items-center gap-2.5 px-3 py-2 text-xs cursor-pointer hover:bg-white transition-colors"
+                    >
+                      <input
+                        type="checkbox"
+                        className="rounded border-slate-300 text-emerald-primary focus:ring-emerald-primary h-4 w-4"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? [...form.student_ids, s.id]
+                            : form.student_ids.filter((id) => id !== s.id);
+                          setForm({ ...form, student_ids: next });
+                        }}
+                      />
+                      <span className="font-medium text-slate-900">{s.full_name}</span>
+                      <span className="font-mono text-slate-500 ml-auto text-[11px]">
+                        {s.nis} {s.class_name ? `· ${s.class_name}` : ""}
+                      </span>
+                    </label>
+                  );
+                })}
+            </div>
+          </div>
+
           <div className="space-y-1.5">
-            <Label htmlFor="student" className="text-xs font-semibold text-slate-700">
-              Pilih Siswa / Santri
-            </Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs font-semibold text-slate-700">
+                Kategori Tagihan (Opsional)
+              </Label>
+              <Link
+                to="/pengaturan"
+                className="text-[11px] font-medium text-emerald-700 hover:underline"
+              >
+                Kelola Kategori
+              </Link>
+            </div>
             <Select
-              value={form.student_id}
-              onValueChange={(v) => setForm({ ...form, student_id: v })}
+              value={form.category_id || "manual"}
+              onValueChange={(val) => {
+                if (val === "manual") {
+                  setForm({ ...form, category_id: "" });
+                  return;
+                }
+                const cat = activeCategories.find((c) => c.id === val);
+                setForm({
+                  ...form,
+                  category_id: val,
+                  title: cat ? cat.name : form.title,
+                  amount:
+                    cat?.default_amount && cat.default_amount > 0
+                      ? String(cat.default_amount)
+                      : form.amount,
+                });
+              }}
             >
-              <SelectTrigger id="student" className="rounded-xl">
-                <SelectValue placeholder="Pilih siswa..." />
+              <SelectTrigger className="rounded-xl">
+                <SelectValue placeholder="Pilih dari kategori pengaturan atau isi manual" />
               </SelectTrigger>
-              <SelectContent className="max-h-60">
-                {students.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.full_name} — NIS {s.nis} {s.class_name ? `(${s.class_name})` : ""}
+              <SelectContent>
+                <SelectItem value="manual">Input Manual (Custom)</SelectItem>
+                {activeCategories.map((cat) => (
+                  <SelectItem key={cat.id} value={cat.id}>
+                    [{cat.code}] {cat.name}
+                    {cat.default_amount ? ` — ${rupiah(cat.default_amount)}` : ""}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -521,6 +815,7 @@ function Tagihan() {
               id="title"
               placeholder="Contoh: Seragam Santri Baru, Kitab Kuning, dll."
               className="rounded-xl"
+              maxLength={MAX_TITLE}
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
             />
@@ -528,21 +823,16 @@ function Tagihan() {
 
           <div className="space-y-1.5">
             <Label htmlFor="amount" className="text-xs font-semibold text-slate-700">
-              Nominal Tagihan (Rp)
+              Nominal Tagihan per Santri
             </Label>
-            <Input
+            <CurrencyInput
               id="amount"
-              inputMode="numeric"
               placeholder="0"
               className="rounded-xl font-mono"
-              value={form.amount}
-              onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/\D/g, "") })}
+              maxLength={9}
+              value={Number(form.amount) || 0}
+              onValueChange={(val) => setForm({ ...form, amount: val > 0 ? String(val) : "" })}
             />
-            {form.amount && (
-              <p className="text-[11px] text-emerald-700 font-semibold">
-                {rupiah(Number(form.amount))}
-              </p>
-            )}
           </div>
 
           <div className="space-y-1.5">
@@ -553,6 +843,7 @@ function Tagihan() {
               id="description"
               placeholder="Catatan tambahan untuk wali murid..."
               className="rounded-xl"
+              maxLength={MAX_NOTE}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
@@ -567,14 +858,277 @@ function Tagihan() {
             />
             Boleh dibayar secara cicilan / bertahap
           </label>
+
+          {form.allow_installment && (
+            <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+              <Label htmlFor="min_installment" className="text-xs font-semibold text-slate-700">
+                Minimal Cicilan per Bayar (Opsional)
+              </Label>
+              <CurrencyInput
+                id="min_installment"
+                placeholder="50.000"
+                className="rounded-xl font-mono bg-white"
+                maxLength={9}
+                value={Number(form.min_installment) || 0}
+                onValueChange={(val) =>
+                  setForm({ ...form, min_installment: val > 0 ? String(val) : "" })
+                }
+              />
+              <p className="text-[11px] text-amber-800">
+                Jika sisa tagihan di bawah atau sama dengan minimal cicilan, wajib dilunasi
+                sekaligus.
+              </p>
+            </div>
+          )}
         </div>
       </Modal>
 
-      {/* Modal Detail Tagihan & Riwayat Pembayaran */}
+      {/* Modal Buat Tagihan Event */}
+      <Modal
+        isOpen={openEvent}
+        onClose={() => setOpenEvent(false)}
+        title="Buat Tagihan Event"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              className="rounded-full"
+              onClick={() => setOpenEvent(false)}
+              disabled={createEv.isPending}
+            >
+              Batal
+            </Button>
+            <Button
+              className="rounded-full px-5"
+              onClick={() => createEv.mutate()}
+              disabled={
+                createEv.isPending ||
+                !eventForm.name.trim() ||
+                Number(eventForm.total_amount) <= 0 ||
+                Number(eventForm.total_amount) > MAX_AMOUNT ||
+                (eventForm.target === "class" && eventForm.class_names.length === 0)
+              }
+            >
+              {createEv.isPending ? "Membuat Event..." : "Buat Tagihan Event"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label className="text-xs font-semibold text-slate-700">Target Santri Aktif</Label>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={eventForm.target === "all" ? "default" : "outline"}
+                className={cn(
+                  "h-8 rounded-full text-xs font-semibold",
+                  eventForm.target === "all" ? "bg-emerald-primary text-white" : "bg-white",
+                )}
+                onClick={() => setEventForm({ ...eventForm, target: "all", class_names: [] })}
+              >
+                Seluruh Santri Aktif
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={eventForm.target === "class" ? "default" : "outline"}
+                className={cn(
+                  "h-8 rounded-full text-xs font-semibold",
+                  eventForm.target === "class" ? "bg-emerald-primary text-white" : "bg-white",
+                )}
+                onClick={() => setEventForm({ ...eventForm, target: "class" })}
+              >
+                Pilih per Kelas
+              </Button>
+            </div>
+            {eventForm.target === "class" && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+                {classOptions.length === 0 ? (
+                  <p className="text-xs text-slate-500">Belum ada data kelas pada santri.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {classOptions.map(({ className, ids }) => {
+                      const active = eventForm.class_names.includes(className);
+                      return (
+                        <button
+                          key={className}
+                          type="button"
+                          onClick={() => {
+                            const next = active
+                              ? eventForm.class_names.filter((c) => c !== className)
+                              : [...eventForm.class_names, className];
+                            setEventForm({ ...eventForm, class_names: next });
+                          }}
+                          className={cn(
+                            "rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
+                            active
+                              ? "border-emerald-primary bg-emerald-primary text-white"
+                              : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300",
+                          )}
+                        >
+                          Kelas {className} ({ids.length})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs font-semibold text-slate-700">
+                Kategori Tagihan (Opsional)
+              </Label>
+              <Link
+                to="/pengaturan"
+                className="text-[11px] font-medium text-emerald-700 hover:underline"
+              >
+                Kelola Kategori
+              </Link>
+            </div>
+            <Select
+              value={eventForm.category_id || "manual"}
+              onValueChange={(val) => {
+                if (val === "manual") {
+                  setEventForm({ ...eventForm, category_id: "" });
+                  return;
+                }
+                const cat = activeCategories.find((c) => c.id === val);
+                setEventForm({
+                  ...eventForm,
+                  category_id: val,
+                  name: cat ? cat.name : eventForm.name,
+                  total_amount:
+                    cat?.default_amount && cat.default_amount > 0
+                      ? String(cat.default_amount)
+                      : eventForm.total_amount,
+                });
+              }}
+            >
+              <SelectTrigger className="rounded-xl">
+                <SelectValue placeholder="Pilih dari kategori pengaturan atau isi manual" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="manual">Input Manual (Custom)</SelectItem>
+                {activeCategories.map((cat) => (
+                  <SelectItem key={cat.id} value={cat.id}>
+                    [{cat.code}] {cat.name}
+                    {cat.default_amount ? ` — ${rupiah(cat.default_amount)}` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-name" className="text-xs font-semibold text-slate-700">
+              Nama Event / Kegiatan
+            </Label>
+            <Input
+              id="ev-name"
+              placeholder="Contoh: Rihlah Akhir Tahun, Wisuda Santri, dll."
+              className="rounded-xl"
+              maxLength={MAX_TITLE}
+              value={eventForm.name}
+              onChange={(e) => setEventForm({ ...eventForm, name: e.target.value })}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="ev-amount" className="text-xs font-semibold text-slate-700">
+                Biaya per Santri
+              </Label>
+              <CurrencyInput
+                id="ev-amount"
+                placeholder="0"
+                className="rounded-xl font-mono"
+                maxLength={9}
+                value={Number(eventForm.total_amount) || 0}
+                onValueChange={(val) =>
+                  setEventForm({ ...eventForm, total_amount: val > 0 ? String(val) : "" })
+                }
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="ev-deadline" className="text-xs font-semibold text-slate-700">
+                Batas Waktu (Opsional)
+              </Label>
+              <Input
+                id="ev-deadline"
+                type="date"
+                className="rounded-xl"
+                value={eventForm.deadline}
+                onChange={(e) => setEventForm({ ...eventForm, deadline: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="ev-desc" className="text-xs font-semibold text-slate-700">
+              Keterangan (Opsional)
+            </Label>
+            <Input
+              id="ev-desc"
+              placeholder="Rincian kegiatan untuk wali santri..."
+              className="rounded-xl"
+              maxLength={MAX_NOTE}
+              value={eventForm.description}
+              onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })}
+            />
+          </div>
+
+          <label className="flex items-center gap-2.5 text-xs text-slate-700 font-medium cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              className="rounded border-slate-300 text-emerald-primary focus:ring-emerald-primary h-4 w-4"
+              checked={eventForm.allow_installment}
+              onChange={(e) => setEventForm({ ...eventForm, allow_installment: e.target.checked })}
+            />
+            Boleh dibayar secara cicilan / bertahap
+          </label>
+
+          {eventForm.allow_installment && (
+            <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+              <Label htmlFor="ev-min" className="text-xs font-semibold text-slate-700">
+                Minimal Cicilan per Bayar (Opsional)
+              </Label>
+              <CurrencyInput
+                id="ev-min"
+                placeholder="50.000"
+                className="rounded-xl font-mono bg-white"
+                maxLength={9}
+                value={Number(eventForm.min_installment) || 0}
+                onValueChange={(val) =>
+                  setEventForm({
+                    ...eventForm,
+                    min_installment: val > 0 ? String(val) : "",
+                  })
+                }
+              />
+              <p className="text-[11px] text-amber-800">
+                Jika sisa tagihan di bawah atau sama dengan minimal cicilan, wajib dilunasi
+                sekaligus.
+              </p>
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      {/* Modal Detail Tagihan & Riwayat Pembayaran (SPP) */}
       {detailId && (
         <DetailDialog
           invoice={rows.find((i) => i.id === detailId) ?? null}
           payments={detailPayments}
+          onArchive={(id) => {
+            setDetailId(null);
+            setArchiveId(id);
+          }}
           onOpenChange={(open) => !open && setDetailId(null)}
         />
       )}
@@ -597,19 +1151,10 @@ function Tagihan() {
 function DetailDialog({
   invoice,
   payments,
+  onArchive,
   onOpenChange,
 }: {
-  invoice: {
-    id: string;
-    title: string;
-    amount: number;
-    paid_amount: number;
-    status: string;
-    description: string | null;
-    created_at: Date;
-    student_id: string;
-    period_month: number | null;
-  } | null;
+  invoice: GroupedInvoiceRow | null;
   payments: {
     id: string;
     amount: number;
@@ -621,11 +1166,10 @@ function DetailDialog({
     reject_reason: string | null;
     void_reason: string | null;
   }[];
+  onArchive: (id: string) => void;
   onOpenChange: (open: boolean) => void;
 }) {
-  const pct = invoice?.amount
-    ? Math.min(100, Math.round((invoice.paid_amount / invoice.amount) * 100))
-    : 0;
+  const pct = invoice?.progressPct ?? 0;
 
   return (
     <Modal
@@ -634,9 +1178,23 @@ function DetailDialog({
       title={invoice?.title ?? "Detail Tagihan"}
       size="lg"
       footer={
-        <Button variant="outline" className="rounded-full" onClick={() => onOpenChange(false)}>
-          Tutup
-        </Button>
+        <div className="flex items-center justify-between w-full gap-2">
+          {invoice ? (
+            <Button
+              variant="outline"
+              className="rounded-full text-rose-danger border-rose-200 hover:bg-rose-50 gap-1.5"
+              onClick={() => onArchive(invoice.id)}
+            >
+              <Archive className="h-3.5 w-3.5" />
+              <span>Arsipkan</span>
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button variant="outline" className="rounded-full" onClick={() => onOpenChange(false)}>
+            Tutup
+          </Button>
+        </div>
       }
     >
       {!invoice ? (
@@ -656,13 +1214,13 @@ function DetailDialog({
               <div>
                 <p className="text-xs text-muted-foreground font-medium">Total Tagihan</p>
                 <p className="text-xl font-bold font-mono text-slate-900 mt-0.5">
-                  {rupiah(invoice.amount)}
+                  {rupiah(invoice.totalTarget)}
                 </p>
               </div>
               <div className="text-right">
                 <p className="text-xs text-muted-foreground font-medium">Sudah Dibayar</p>
                 <p className="text-xl font-bold font-mono text-emerald-primary mt-0.5">
-                  {rupiah(invoice.paid_amount)}
+                  {rupiah(invoice.totalPaid)}
                 </p>
               </div>
             </div>
@@ -713,9 +1271,12 @@ function DetailDialog({
                         )}
                         <Badge
                           variant="outline"
-                          className="text-[10px] uppercase font-mono px-1.5 py-0"
+                          className={cn(
+                            "text-[10px] uppercase font-mono px-2 py-0.5 rounded-full",
+                            paymentChannelBadgeClass(p.method),
+                          )}
                         >
-                          {p.method === "qris" ? "QRIS" : "Offline"}
+                          {paymentChannelShortLabel(p.method)}
                         </Badge>
                       </div>
                       <p className="text-[11px] text-muted-foreground mt-0.5">

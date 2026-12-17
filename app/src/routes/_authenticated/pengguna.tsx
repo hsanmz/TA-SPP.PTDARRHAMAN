@@ -2,7 +2,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { KeyRound, Plus, Shield, ShieldCheck, UserCog, UserMinus, Users } from "lucide-react";
+import {
+  CheckCircle2,
+  Copy,
+  KeyRound,
+  Plus,
+  Shield,
+  ShieldCheck,
+  UserCog,
+  UserMinus,
+  Users,
+} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/lib/useAuth";
 import {
@@ -32,14 +42,25 @@ import { EmptyState } from "@/components/ui/empty-state";
 import PageHero from "@/components/shared/PageHero";
 import ToolbarCard from "@/components/shared/ToolbarCard";
 import { cn } from "@/lib/utils";
+import {
+  MAX_EMAIL,
+  MAX_NAME,
+  USERNAME_HINT,
+  USERNAME_MAX,
+  USERNAME_MIN,
+  isValidPhone,
+  isValidUsername,
+  normalizeUsername,
+  onlyPhoneChars,
+} from "@/lib/validation";
 
 export const Route = createFileRoute("/_authenticated/pengguna")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Pengguna — SPP Digital" },
+      { title: "Pengguna — PayPTD" },
       { name: "description", content: "Kelola user admin oleh superadmin." },
-      { property: "og:title", content: "Pengguna — SPP Digital" },
+      { property: "og:title", content: "Pengguna — PayPTD" },
       { property: "og:description", content: "Kelola user admin oleh superadmin." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -61,7 +82,22 @@ function Pengguna() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ username: "", full_name: "", password: "" });
+  const [form, setForm] = useState({
+    username: "",
+    full_name: "",
+    phone: "",
+    email: "",
+  });
+  const [credential, setCredential] = useState<{
+    username: string;
+    delivery: {
+      sent: boolean;
+      channel: "whatsapp" | "email" | null;
+      reason?: string;
+      waLink?: string;
+    };
+    tempPassword?: string;
+  } | null>(null);
 
   const {
     data: staff = [],
@@ -74,11 +110,24 @@ function Pengguna() {
   });
 
   const create = useMutation({
-    mutationFn: async () => createAdminUser({ data: form }),
-    onSuccess: () => {
+    mutationFn: async () =>
+      createAdminUser({
+        data: {
+          username: form.username.trim().toLowerCase(),
+          full_name: form.full_name.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim() || null,
+        },
+      }),
+    onSuccess: (result) => {
       toast.success("User admin berhasil dibuat");
+      setCredential({
+        username: result.username,
+        delivery: result.delivery,
+        tempPassword: result.tempPassword ?? undefined,
+      });
       setOpen(false);
-      setForm({ username: "", full_name: "", password: "" });
+      setForm({ username: "", full_name: "", phone: "", email: "" });
       void qc.invalidateQueries({ queryKey: ["staff-users"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -99,15 +148,18 @@ function Pengguna() {
   const [resetTarget, setResetTarget] = useState<{
     id: string;
     username: string;
-    password: string;
   } | null>(null);
 
   const resetPw = useMutation({
-    mutationFn: async (t: { id: string; password: string }) =>
-      resetAdminPassword({ data: { userId: t.id, password: t.password } }),
-    onSuccess: () => {
-      toast.success("Kata sandi berhasil direset");
+    mutationFn: async (userId: string) => resetAdminPassword({ data: { userId } }),
+    onSuccess: (result) => {
+      toast.success("Kata sandi baru dibuat");
       setResetTarget(null);
+      setCredential({
+        username: result.username,
+        delivery: result.delivery,
+        tempPassword: result.tempPassword ?? undefined,
+      });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -140,6 +192,12 @@ function Pengguna() {
 
   const superadminCount = staff.filter((s) => s.role === "superadmin").length;
   const adminCount = staff.filter((s) => s.role === "admin").length;
+
+  const formUsernameValid = isValidUsername(form.username.trim().toLowerCase());
+  const formPhoneValid = !form.phone.trim() || isValidPhone(form.phone);
+  const formEmailValid = !form.email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
+  const canCreate =
+    form.full_name.trim().length > 0 && formUsernameValid && formPhoneValid && formEmailValid;
 
   return (
     <AppShell role="superadmin" title="Kelola Pengguna" user={user}>
@@ -296,7 +354,6 @@ function Pengguna() {
                                     setResetTarget({
                                       id: s.user_id,
                                       username: s.username ?? "-",
-                                      password: "",
                                     })
                                   }
                                 >
@@ -367,7 +424,6 @@ function Pengguna() {
                               setResetTarget({
                                 id: s.user_id,
                                 username: s.username ?? "-",
-                                password: "",
                               })
                             }
                           >
@@ -407,7 +463,7 @@ function Pengguna() {
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={create.isPending}>
               Batal
             </Button>
-            <Button onClick={() => create.mutate()} disabled={create.isPending}>
+            <Button onClick={() => create.mutate()} disabled={create.isPending || !canCreate}>
               {create.isPending ? "Membuat..." : "Buat Akun Admin"}
             </Button>
           </>
@@ -416,45 +472,83 @@ function Pengguna() {
         <div className="grid gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="sa-name" className="text-xs">
-              Nama Lengkap Staf
+              Nama Lengkap Staf <span className="text-rose-danger">*</span>
             </Label>
             <Input
               id="sa-name"
               placeholder="Contoh: Ahmad Fauzi, S.Pd"
               value={form.full_name}
+              maxLength={MAX_NAME}
               onChange={(e) => setForm({ ...form, full_name: e.target.value })}
               required
             />
           </div>
           <div className="space-y-1.5">
+            <Label htmlFor="sa-phone" className="text-xs">
+              Nomor WhatsApp / HP (opsional)
+            </Label>
+            <Input
+              id="sa-phone"
+              type="tel"
+              inputMode="tel"
+              placeholder="081234567890"
+              className="font-mono"
+              value={form.phone}
+              maxLength={16}
+              onChange={(e) => setForm({ ...form, phone: onlyPhoneChars(e.target.value) })}
+              aria-invalid={form.phone.length > 0 && !formPhoneValid}
+            />
+            <p className="text-[11px] text-muted-foreground">
+              10–15 digit. Kredensial akun dikirim ke nomor ini.
+            </p>
+            {form.phone.length > 0 && !formPhoneValid && (
+              <p className="text-[11px] text-rose-danger">Nomor WhatsApp/HP tidak valid.</p>
+            )}
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="sa-username" className="text-xs">
-              Username (huruf kecil & angka)
+              Username <span className="text-rose-danger">*</span>
             </Label>
             <Input
               id="sa-username"
-              placeholder="contoh: ahmadfauzi"
+              placeholder="contoh: ahmad.fauzi"
               value={form.username}
               autoCapitalize="none"
-              onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase() })}
-              minLength={3}
-              maxLength={30}
-              pattern="[a-z0-9._]{3,30}"
+              onChange={(e) => setForm({ ...form, username: normalizeUsername(e.target.value) })}
+              maxLength={USERNAME_MAX}
+              aria-invalid={form.username.length > 0 && !formUsernameValid}
               required
             />
+            <p className="text-[11px] text-muted-foreground">{USERNAME_HINT}</p>
+            {form.username.length > 0 && form.username.length < USERNAME_MIN && (
+              <p className="text-[11px] text-rose-danger">
+                Username minimal {USERNAME_MIN} karakter.
+              </p>
+            )}
+            {!formUsernameValid && form.username.length >= USERNAME_MIN && (
+              <p className="text-[11px] text-rose-danger">Format username tidak valid.</p>
+            )}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="sa-password" className="text-xs">
-              Kata Sandi Awal
+            <Label htmlFor="sa-email" className="text-xs">
+              Email (opsional)
             </Label>
             <Input
-              id="sa-password"
-              type="password"
-              placeholder="Minimal 6 karakter"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              minLength={6}
-              required
+              id="sa-email"
+              type="email"
+              placeholder="staf@sekolah.sch.id"
+              value={form.email}
+              maxLength={MAX_EMAIL}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              aria-invalid={!formEmailValid}
             />
+            {!formEmailValid && (
+              <p className="text-[11px] text-rose-danger">Format email tidak valid.</p>
+            )}
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+            Kata sandi dibuat otomatis oleh sistem dan dikirim ke WhatsApp/email staf. Admin tidak
+            perlu dan tidak boleh mengetik kata sandi manual.
           </div>
         </div>
       </Modal>
@@ -464,7 +558,7 @@ function Pengguna() {
         isOpen={resetTarget !== null}
         onClose={() => setResetTarget(null)}
         title={`Reset Kata Sandi @${resetTarget?.username ?? ""}`}
-        description="Masukkan kata sandi baru untuk user ini."
+        description="Sistem akan membuat kata sandi baru secara otomatis."
         footer={
           <>
             <Button
@@ -475,30 +569,103 @@ function Pengguna() {
               Batal
             </Button>
             <Button
-              disabled={resetPw.isPending || !resetTarget || resetTarget.password.length < 6}
-              onClick={() => resetTarget && resetPw.mutate(resetTarget)}
+              disabled={resetPw.isPending || !resetTarget}
+              onClick={() => resetTarget && resetPw.mutate(resetTarget.id)}
             >
-              {resetPw.isPending ? "Menyimpan..." : "Simpan Kata Sandi"}
+              {resetPw.isPending ? "Memproses..." : "Buat & Kirim Sandi"}
             </Button>
           </>
         }
       >
-        <div className="space-y-1.5">
-          <Label htmlFor="reset-password" className="text-xs">
-            Kata Sandi Baru
-          </Label>
-          <Input
-            id="reset-password"
-            type="password"
-            placeholder="Minimal 6 karakter"
-            value={resetTarget?.password ?? ""}
-            minLength={6}
-            onChange={(e) => setResetTarget((t) => (t ? { ...t, password: e.target.value } : t))}
-          />
-          <p className="text-xs text-muted-foreground">
-            User akan masuk menggunakan kata sandi baru ini.
+        <div className="space-y-3 text-sm text-slate-600">
+          <p>Kata sandi lama akan langsung tidak berlaku dan semua sesi login staf ini diakhiri.</p>
+          <p>
+            Kata sandi baru dikirim ke WhatsApp/email staf yang terdaftar. Jika pengiriman otomatis
+            gagal, kredensial akan ditampilkan untuk diteruskan secara manual.
           </p>
         </div>
+      </Modal>
+
+      {/* Modal Kredensial */}
+      <Modal
+        isOpen={credential !== null}
+        onClose={() => setCredential(null)}
+        title="Kredensial Akun Staf"
+        description="Sampaikan data ini hanya kepada staf yang bersangkutan."
+        footer={<Button onClick={() => setCredential(null)}>Selesai</Button>}
+      >
+        {credential && (
+          <div className="space-y-3">
+            {credential.delivery.sent ? (
+              <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                <span>
+                  Kredensial berhasil dikirim via{" "}
+                  {credential.delivery.channel === "email" ? "email" : "WhatsApp"}.
+                </span>
+              </div>
+            ) : (
+              <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <p className="font-semibold">Pengiriman otomatis belum berhasil.</p>
+                <p>
+                  {credential.delivery.reason ||
+                    "Provider WhatsApp/email belum dikonfigurasi. Kirim kredensial berikut secara manual."}
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-slate-500">Username</span>
+                <span className="flex items-center gap-1.5 font-mono text-sm font-semibold text-slate-900">
+                  {credential.username}
+                  <button
+                    type="button"
+                    className="text-slate-400 hover:text-emerald-700"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(credential.username);
+                      toast.success("Username disalin");
+                    }}
+                    title="Salin username"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                </span>
+              </div>
+              {credential.tempPassword && (
+                <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-2">
+                  <span className="text-xs text-slate-500">Kata sandi sementara</span>
+                  <span className="flex items-center gap-1.5 font-mono text-sm font-semibold text-slate-900">
+                    {credential.tempPassword}
+                    <button
+                      type="button"
+                      className="text-slate-400 hover:text-emerald-700"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(credential.tempPassword ?? "");
+                        toast.success("Kata sandi disalin");
+                      }}
+                      title="Salin kata sandi"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {credential.delivery.waLink && (
+              <Button asChild className="w-full rounded-full bg-emerald-600 hover:bg-emerald-700">
+                <a href={credential.delivery.waLink} target="_blank" rel="noreferrer">
+                  Kirim via WhatsApp
+                </a>
+              </Button>
+            )}
+
+            <p className="text-[11px] text-muted-foreground">
+              Staf wajib mengganti kata sandi setelah login pertama melalui menu Profil.
+            </p>
+          </div>
+        )}
       </Modal>
 
       {/* Dialog Konfirmasi Cabut Akses */}

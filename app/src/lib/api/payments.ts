@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { and, desc, eq, inArray, isNull, like, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/lib/db/client";
+import { db, withTransaction } from "@/lib/db/client";
 import {
   invoices,
   parents,
@@ -9,17 +9,60 @@ import {
   payments,
   schoolSettings,
   students,
+  users,
 } from "../../../drizzle/schema";
 import { requireAdmin, requireAuth } from "@/lib/backend/auth";
-import { logAudit } from "@/lib/backend/audit";
+import { generateSppForStudentPeriods } from "@/lib/backend/spp";
+import { MAX_AMOUNT } from "@/lib/validation";
 import { buildReceiptNumber, recalcInvoice } from "./money";
 import { persistProof } from "@/lib/storage";
+
+const paymentMethodSchema = z.enum(["cash", "transfer", "payment_gateway", "offline", "qris"]);
+const manualPaymentMethodSchema = z.enum(["cash", "transfer", "offline"]);
+
+function formatRp(n: number): string {
+  return `Rp ${n.toLocaleString("id-ID")}`;
+}
+
+function assertPaymentAmountAllowed(
+  invoice: { title: string; allow_installment: boolean; min_installment: number | null },
+  amount: number,
+  sisa: number,
+) {
+  if (amount <= 0) {
+    throw new Error("Nominal pembayaran harus lebih dari 0.");
+  }
+  if (amount > sisa) {
+    throw new Error(`Nominal ${invoice.title} melebihi sisa tagihan.`);
+  }
+  if (!invoice.allow_installment) {
+    if (amount !== sisa) {
+      throw new Error(
+        `Tagihan ${invoice.title} tidak mengizinkan cicilan. Pembayaran harus lunas sekaligus (${formatRp(sisa)}).`,
+      );
+    }
+    return;
+  }
+  const minInst = invoice.min_installment ?? 0;
+  if (minInst > 0) {
+    if (sisa <= minInst) {
+      if (amount !== sisa) {
+        throw new Error(
+          `Sisa tagihan ${invoice.title} (${formatRp(sisa)}) sudah di bawah/sama dengan minimal cicilan, wajib dilunasi sekaligus.`,
+        );
+      }
+    } else if (amount < minInst) {
+      throw new Error(`Nominal cicilan minimal ${invoice.title} adalah ${formatRp(minInst)}.`);
+    }
+  }
+}
 
 export const listPayments = createServerFn({ method: "POST" })
   .validator(
     z.object({
       admin: z.boolean().default(true),
       status: z.enum(["pending", "confirmed", "rejected", "voided"]).optional(),
+      channel: z.enum(["all", "cash", "transfer", "payment_gateway"]).optional(),
       page: z.number().int().min(1).default(1),
       pageSize: z.number().int().min(1).max(100).default(15),
       search: z.string().optional(),
@@ -28,10 +71,8 @@ export const listPayments = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireAuth();
     if (data.admin && !user.isAdmin) throw new Error("Hanya admin.");
-    const conds: SQL[] = [isNull(payments.deleted_at)];
-    if (data.admin) {
-      if (data.status) conds.push(eq(payments.status, data.status));
-    } else {
+    const baseConds: SQL[] = [isNull(payments.deleted_at)];
+    if (!data.admin) {
       const parent = await db
         .select({ id: parents.id })
         .from(parents)
@@ -39,7 +80,16 @@ export const listPayments = createServerFn({ method: "POST" })
         .get();
 
       if (!parent) {
-        return { rows: [], total: 0 };
+        return {
+          rows: [],
+          total: 0,
+          summary: {
+            totalAll: 0,
+            pendingCount: 0,
+            confirmedCount: 0,
+            confirmedTotal: 0,
+          },
+        };
       }
 
       const links = await db
@@ -50,11 +100,29 @@ export const listPayments = createServerFn({ method: "POST" })
 
       const studentIds = links.map((l) => l.studentId);
       if (studentIds.length === 0) {
-        return { rows: [], total: 0 };
+        return {
+          rows: [],
+          total: 0,
+          summary: {
+            totalAll: 0,
+            pendingCount: 0,
+            confirmedCount: 0,
+            confirmedTotal: 0,
+          },
+        };
       }
 
-      conds.push(inArray(payments.student_id, studentIds));
-      if (data.status) conds.push(eq(payments.status, data.status));
+      baseConds.push(inArray(payments.student_id, studentIds));
+    }
+
+    if (data.channel && data.channel !== "all") {
+      if (data.channel === "cash") {
+        baseConds.push(inArray(payments.method, ["cash", "offline"]));
+      } else if (data.channel === "transfer") {
+        baseConds.push(eq(payments.method, "transfer"));
+      } else if (data.channel === "payment_gateway") {
+        baseConds.push(inArray(payments.method, ["payment_gateway", "qris"]));
+      }
     }
 
     // Search by receipt number, student name, or student NIS
@@ -69,53 +137,91 @@ export const listPayments = createServerFn({ method: "POST" })
       const studentIds = matchingStudents.map((s) => s.id);
 
       if (studentIds.length > 0) {
-        conds.push(or(like(payments.receipt_number, q), inArray(payments.student_id, studentIds))!);
+        baseConds.push(
+          or(like(payments.receipt_number, q), inArray(payments.student_id, studentIds))!,
+        );
       } else {
-        conds.push(like(payments.receipt_number, q));
+        baseConds.push(like(payments.receipt_number, q));
       }
     }
 
+    const baseCondition = and(...baseConds);
+    const conds: SQL[] = [...baseConds];
+    if (data.status) conds.push(eq(payments.status, data.status));
+
     const conditions = and(...conds);
-    const rows = await db
-      .select({
-        id: payments.id,
-        invoice_id: payments.invoice_id,
-        student_id: payments.student_id,
-        amount: payments.amount,
-        infaq_amount: payments.infaq_amount,
-        method: payments.method,
-        status: payments.status,
-        proof_url: payments.proof_url,
-        note: payments.note,
-        receipt_number: payments.receipt_number,
-        paid_by: payments.paid_by,
-        confirmed_by: payments.confirmed_by,
-        confirmed_at: payments.confirmed_at,
-        rejected_at: payments.rejected_at,
-        rejected_by: payments.rejected_by,
-        reject_reason: payments.reject_reason,
-        voided_at: payments.voided_at,
-        voided_by: payments.voided_by,
-        void_reason: payments.void_reason,
-        deleted_at: payments.deleted_at,
-        created_at: payments.created_at,
-        student_name: students.full_name,
-        student_nis: students.nis,
-        student_class: students.class_name,
-      })
-      .from(payments)
-      .leftJoin(students, eq(payments.student_id, students.id))
-      .where(conditions)
-      .orderBy(desc(payments.created_at))
-      .limit(data.pageSize)
-      .offset((data.page - 1) * data.pageSize)
-      .all();
-    const totalRes = await db
-      .select({ n: sql<number>`count(*)` })
-      .from(payments)
-      .where(conditions)
-      .get();
-    return { rows, total: totalRes?.n ?? 0 };
+    const [rows, totalRes, summaryRows] = await Promise.all([
+      db
+        .select({
+          id: payments.id,
+          invoice_id: payments.invoice_id,
+          student_id: payments.student_id,
+          amount: payments.amount,
+          infaq_amount: payments.infaq_amount,
+          method: payments.method,
+          status: payments.status,
+          proof_url: payments.proof_url,
+          note: payments.note,
+          receipt_number: payments.receipt_number,
+          paid_by: payments.paid_by,
+          confirmed_by: payments.confirmed_by,
+          confirmed_at: payments.confirmed_at,
+          rejected_at: payments.rejected_at,
+          rejected_by: payments.rejected_by,
+          reject_reason: payments.reject_reason,
+          voided_at: payments.voided_at,
+          voided_by: payments.voided_by,
+          void_reason: payments.void_reason,
+          deleted_at: payments.deleted_at,
+          created_at: payments.created_at,
+          student_name: students.full_name,
+          student_nis: students.nis,
+          student_class: students.class_name,
+        })
+        .from(payments)
+        .leftJoin(students, eq(payments.student_id, students.id))
+        .where(conditions)
+        .orderBy(desc(payments.created_at))
+        .limit(data.pageSize)
+        .offset((data.page - 1) * data.pageSize)
+        .all(),
+      db
+        .select({ n: sql<number>`count(*)` })
+        .from(payments)
+        .where(conditions)
+        .get(),
+      db
+        .select({
+          status: payments.status,
+          amount: payments.amount,
+          infaq_amount: payments.infaq_amount,
+        })
+        .from(payments)
+        .where(baseCondition)
+        .all(),
+    ]);
+
+    let pendingCount = 0;
+    let confirmedCount = 0;
+    let confirmedTotal = 0;
+    for (const s of summaryRows) {
+      if (s.status === "pending") pendingCount += 1;
+      if (s.status === "confirmed") {
+        confirmedCount += 1;
+        confirmedTotal += (s.amount ?? 0) + (s.infaq_amount ?? 0);
+      }
+    }
+
+    return {
+      rows,
+      total: totalRes?.n ?? 0,
+      summary: {
+        totalAll: summaryRows.length,
+        pendingCount,
+        confirmedCount,
+        confirmedTotal,
+      },
+    };
   });
 
 async function getInvoiceOrThrow(invoiceId: string) {
@@ -130,7 +236,7 @@ export const submitPayment = createServerFn({ method: "POST" })
       invoice_id: z.string().min(1),
       amount: z.number().int().min(0),
       infaq_amount: z.number().int().min(0).default(0),
-      method: z.enum(["offline", "qris"]),
+      method: paymentMethodSchema,
       note: z.string().max(500).nullable().optional(),
       proof_url: z.string().nullable().optional(),
     }),
@@ -171,10 +277,9 @@ export const submitPayment = createServerFn({ method: "POST" })
     if (invoice.status === "paid" || invoice.status === "cancelled")
       throw new Error("Tagihan sudah lunas/dibatalkan.");
     const sisa = invoice.amount - invoice.paid_amount;
-    if (!invoice.allow_installment && data.amount > 0 && data.amount !== sisa) {
-      throw new Error("Tagihan ini tidak mengizinkan cicilan. Pembayaran harus lunas sekaligus.");
+    if (data.amount > 0) {
+      assertPaymentAmountAllowed(invoice, data.amount, sisa);
     }
-    if (data.amount > sisa) throw new Error("Nominal melebihi sisa tagihan.");
     const savedProofUrl = await persistProof(data.proof_url);
     await db.insert(payments).values({
       invoice_id: invoice.id,
@@ -187,10 +292,6 @@ export const submitPayment = createServerFn({ method: "POST" })
       proof_url: savedProofUrl,
       paid_by: user.id,
     });
-    void logAudit(user.id, "submit_payment", "payment", invoice.id, {
-      amount: data.amount,
-      infaq: data.infaq_amount,
-    });
     return { ok: true };
   });
 
@@ -200,7 +301,7 @@ export const recordPayment = createServerFn({ method: "POST" })
       invoice_id: z.string().min(1),
       amount: z.number().int().min(0),
       infaq_amount: z.number().int().min(0).default(0),
-      method: z.enum(["offline", "qris"]),
+      method: manualPaymentMethodSchema,
       note: z.string().max(500).nullable().optional(),
       proof_url: z.string().nullable().optional(),
     }),
@@ -230,13 +331,12 @@ export const recordPayment = createServerFn({ method: "POST" })
     if (sisa <= 0 && data.amount > 0) {
       throw new Error("Tagihan sudah lunas.");
     }
-    if (!invoice.allow_installment && data.amount > 0 && data.amount !== sisa) {
-      throw new Error("Tagihan ini tidak mengizinkan cicilan. Pembayaran harus lunas sekaligus.");
+    if (data.amount > 0) {
+      assertPaymentAmountAllowed(invoice, data.amount, sisa);
     }
-    if (data.amount > sisa) throw new Error("Nominal melebihi sisa tagihan.");
     const savedProofUrl = await persistProof(data.proof_url);
 
-    await db.transaction(async (tx) => {
+    await withTransaction(async (tx) => {
       await tx.insert(payments).values({
         invoice_id: invoice.id,
         student_id: invoice.student_id,
@@ -254,8 +354,159 @@ export const recordPayment = createServerFn({ method: "POST" })
       await recalcInvoice(invoice.id, tx);
     });
 
-    void logAudit(user.id, "record_payment", "payment", invoice.id, { amount: data.amount });
     return { ok: true };
+  });
+
+export const recordBatchPayment = createServerFn({ method: "POST" })
+  .validator(
+    z
+      .object({
+        student_id: z.string().min(1, "Pilih siswa terlebih dahulu."),
+        method: manualPaymentMethodSchema,
+        note: z.string().trim().max(500).nullable().optional(),
+        proof_url: z.string().nullable().optional(),
+        infaq_amount: z.number().int().min(0).max(MAX_AMOUNT).default(0),
+        spp_periods: z
+          .array(
+            z.object({
+              year: z.number().int().min(2000).max(2100),
+              month: z.number().int().min(1).max(12),
+            }),
+          )
+          .default([]),
+        items: z
+          .array(
+            z.object({
+              invoice_id: z.string().min(1),
+              amount: z.number().int().positive().max(MAX_AMOUNT),
+              infaq_amount: z.number().int().min(0).max(MAX_AMOUNT).default(0),
+            }),
+          )
+          .default([]),
+      })
+      .refine((value) => value.spp_periods.length + value.items.length > 0, {
+        message: "Pilih minimal satu tagihan yang akan dibayar.",
+        path: ["items"],
+      }),
+  )
+  .handler(async ({ data }) => {
+    const user = await requireAdmin();
+    const student = await db
+      .select()
+      .from(students)
+      .where(and(eq(students.id, data.student_id), isNull(students.deleted_at)))
+      .get();
+    if (!student) throw new Error("Siswa tidak ditemukan.");
+
+    const generated =
+      data.spp_periods.length > 0
+        ? await generateSppForStudentPeriods(student.id, data.spp_periods)
+        : { invoiceIds: [], created: 0 };
+
+    const allInvoiceIds = [...generated.invoiceIds, ...data.items.map((item) => item.invoice_id)];
+    if (new Set(allInvoiceIds).size !== allInvoiceIds.length) {
+      throw new Error("Ada tagihan yang dipilih lebih dari sekali.");
+    }
+
+    if (allInvoiceIds.length === 0) throw new Error("Tidak ada tagihan yang bisa dibayar.");
+
+    const invoiceRows = await db
+      .select()
+      .from(invoices)
+      .where(inArray(invoices.id, allInvoiceIds))
+      .all();
+    const byId = new Map(invoiceRows.map((invoice) => [invoice.id, invoice]));
+
+    const paidRows = await db
+      .select({
+        invoice_id: payments.invoice_id,
+        total: sql<number>`coalesce(sum(${payments.amount}), 0)`,
+      })
+      .from(payments)
+      .where(
+        and(
+          inArray(payments.invoice_id, allInvoiceIds),
+          eq(payments.status, "confirmed"),
+          isNull(payments.deleted_at),
+        ),
+      )
+      .groupBy(payments.invoice_id)
+      .all();
+    const paidMap = new Map(paidRows.map((row) => [row.invoice_id, row.total]));
+
+    const planned: {
+      invoice: (typeof invoiceRows)[number];
+      amount: number;
+      infaq: number;
+    }[] = [];
+
+    for (const invoiceId of generated.invoiceIds) {
+      const invoice = byId.get(invoiceId);
+      if (!invoice) throw new Error("Tagihan SPP gagal dibuat.");
+      if (invoice.student_id !== student.id) throw new Error("Tagihan bukan milik siswa ini.");
+      if (invoice.deleted_at || invoice.status === "cancelled") {
+        throw new Error(`Tagihan ${invoice.title} sudah dibatalkan.`);
+      }
+      const paid = paidMap.get(invoice.id) ?? 0;
+      const remaining = invoice.amount - paid;
+      if (remaining <= 0) {
+        throw new Error(`Tagihan ${invoice.title} sudah lunas.`);
+      }
+      planned.push({ invoice, amount: remaining, infaq: 0 });
+    }
+
+    for (const item of data.items) {
+      const invoice = byId.get(item.invoice_id);
+      if (!invoice) throw new Error("Tagihan tidak ditemukan.");
+      if (invoice.student_id !== student.id) throw new Error("Tagihan bukan milik siswa ini.");
+      if (invoice.deleted_at || invoice.status === "cancelled") {
+        throw new Error(`Tagihan ${invoice.title} sudah dibatalkan.`);
+      }
+      const paid = paidMap.get(invoice.id) ?? 0;
+      const remaining = invoice.amount - paid;
+      if (remaining <= 0) throw new Error(`Tagihan ${invoice.title} sudah lunas.`);
+      assertPaymentAmountAllowed(invoice, item.amount, remaining);
+      planned.push({ invoice, amount: item.amount, infaq: item.infaq_amount });
+    }
+
+    const savedProofUrl = await persistProof(data.proof_url);
+    if (data.infaq_amount > 0) {
+      const first = planned[0];
+      if (!first) throw new Error("Tidak ada tagihan yang bisa dibayar.");
+      first.infaq += data.infaq_amount;
+    }
+    const totalPaid = planned.reduce((sum, row) => sum + row.amount + row.infaq, 0);
+    const receipts: string[] = [];
+
+    await withTransaction(async (tx) => {
+      for (const row of planned) {
+        const receiptNumber = buildReceiptNumber();
+        receipts.push(receiptNumber);
+        await tx.insert(payments).values({
+          invoice_id: row.invoice.id,
+          student_id: row.invoice.student_id,
+          amount: row.amount,
+          infaq_amount: row.infaq,
+          method: data.method,
+          status: "confirmed",
+          note: data.note?.trim() || null,
+          proof_url: savedProofUrl,
+          paid_by: user.id,
+          confirmed_by: user.id,
+          confirmed_at: new Date(),
+          receipt_number: receiptNumber,
+        });
+        await recalcInvoice(row.invoice.id, tx);
+      }
+    });
+
+    return {
+      ok: true,
+      count: planned.length,
+      total: totalPaid,
+      receipts,
+      generated: generated.created,
+    };
   });
 
 export const confirmPayment = createServerFn({ method: "POST" })
@@ -286,7 +537,7 @@ export const confirmPayment = createServerFn({ method: "POST" })
     if (payment.amount > sisa) throw new Error("Nominal melebihi sisa tagihan.");
 
     // Atomic update with status guard to prevent double-confirmation race conditions
-    await db.transaction(async (tx) => {
+    await withTransaction(async (tx) => {
       const updated = await tx
         .update(payments)
         .set({
@@ -304,7 +555,6 @@ export const confirmPayment = createServerFn({ method: "POST" })
       await recalcInvoice(invoice.id, tx);
     });
 
-    void logAudit(user.id, "confirm_payment", "payment", payment.id);
     return { ok: true };
   });
 
@@ -327,7 +577,6 @@ export const rejectPayment = createServerFn({ method: "POST" })
       throw new Error("Hanya pembayaran menunggu yang bisa ditolak.");
     }
 
-    void logAudit(user.id, "reject_payment", "payment", data.paymentId, { reason: data.reason });
     return { ok: true };
   });
 
@@ -341,7 +590,7 @@ export const voidPayment = createServerFn({ method: "POST" })
     if (payment.status !== "confirmed")
       throw new Error("Hanya pembayaran terkonfirmasi yang bisa dibatalkan.");
 
-    await db.transaction(async (tx) => {
+    await withTransaction(async (tx) => {
       const updated = await tx
         .update(payments)
         .set({
@@ -359,7 +608,6 @@ export const voidPayment = createServerFn({ method: "POST" })
       await recalcInvoice(invoiceId, tx);
     });
 
-    void logAudit(user.id, "void_payment", "payment", payment.id, { reason: data.reason });
     return { ok: true };
   });
 
@@ -372,22 +620,38 @@ export const getReceipt = createServerFn({ method: "POST" })
       .where(eq(payments.receipt_number, data.receiptNumber))
       .get();
     if (!payment || payment.status !== "confirmed") return null;
-    const invoice = payment.invoice_id
-      ? await db.select().from(invoices).where(eq(invoices.id, payment.invoice_id)).get()
-      : null;
-    const student = payment.student_id
-      ? await db.select().from(students).where(eq(students.id, payment.student_id)).get()
-      : null;
+    const [invoice, student, confirmer] = await Promise.all([
+      payment.invoice_id
+        ? db.select().from(invoices).where(eq(invoices.id, payment.invoice_id)).get()
+        : Promise.resolve(null),
+      payment.student_id
+        ? db.select().from(students).where(eq(students.id, payment.student_id)).get()
+        : Promise.resolve(null),
+      payment.confirmed_by
+        ? db
+            .select({ full_name: users.full_name })
+            .from(users)
+            .where(eq(users.id, payment.confirmed_by))
+            .get()
+        : Promise.resolve(null),
+    ]);
     return {
       receipt_number: payment.receipt_number,
       amount: payment.amount,
       infaq_amount: payment.infaq_amount,
       method: payment.method,
       created_at: payment.created_at,
+      confirmed_at: payment.confirmed_at ?? payment.created_at,
       note: payment.note,
       student_name: student?.full_name ?? null,
       student_nis: student?.nis ?? null,
+      student_class: student?.class_name ?? null,
       invoice_title: invoice?.title ?? null,
+      invoice_type: invoice?.type ?? null,
+      invoice_amount: invoice?.amount ?? null,
+      invoice_paid_amount: invoice?.paid_amount ?? null,
+      invoice_status: invoice?.status ?? null,
+      confirmed_by_name: confirmer?.full_name ?? null,
     };
   });
 
@@ -401,9 +665,5 @@ export const getSchoolProfile = createServerFn({ method: "GET" }).handler(async 
     phone: row.phone,
     email: row.email,
     tagline: row.tagline,
-    bank_name: row.bank_name,
-    bank_account_name: row.bank_account_name,
-    bank_account_number: row.bank_account_number,
-    qris_content: row.qris_content,
   };
 });

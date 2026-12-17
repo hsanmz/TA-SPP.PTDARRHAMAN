@@ -1,10 +1,9 @@
-﻿import { createServerFn } from "@tanstack/react-start";
+import { createServerFn } from "@tanstack/react-start";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
 import { expenses } from "../../../drizzle/schema";
 import { requireAdmin } from "@/lib/backend/auth";
-import { logAudit } from "@/lib/backend/audit";
 
 export const listExpenses = createServerFn({ method: "GET" }).handler(async () => {
   await requireAdmin();
@@ -30,10 +29,6 @@ export const createExpense = createServerFn({ method: "POST" })
       spent_at: data.spent_at.slice(0, 10),
       note: data.note?.trim() || null,
     });
-    void logAudit(user.id, "create_expense", "expense", undefined, {
-      title: data.title,
-      amount: data.amount,
-    });
     return { ok: true };
   });
 
@@ -42,6 +37,5 @@ export const deleteExpense = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const user = await requireAdmin();
     await db.delete(expenses).where(eq(expenses.id, data.id));
-    void logAudit(user.id, "delete_expense", "expense", data.id);
     return { ok: true };
   });

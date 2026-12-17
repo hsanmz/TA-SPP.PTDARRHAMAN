@@ -12,8 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AuthenticatedArsipRouteImport } from './routes/_authenticated/arsip'
 import { Route as AuthenticatedBerandaRouteImport } from './routes/_authenticated/beranda'
-import { Route as AuthenticatedEventRouteImport } from './routes/_authenticated/event'
 import { Route as AuthenticatedLaporanRouteImport } from './routes/_authenticated/laporan'
 import { Route as AuthenticatedOrangTuaRouteImport } from './routes/_authenticated/orang-tua'
 import { Route as AuthenticatedPembayaranRouteImport } from './routes/_authenticated/pembayaran'
@@ -25,6 +25,7 @@ import { Route as AuthenticatedSiswaRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedTagihanRouteImport } from './routes/_authenticated/tagihan'
 import { Route as KuitansiNomorRouteImport } from './routes/kuitansi.$nomor'
 import { Route as AuthenticatedSiswaStudentIdRouteImport } from './routes/_authenticated/siswa.$studentId'
+import { Route as AuthenticatedTagihanTagihanIdRouteImport } from './routes/_authenticated/tagihan.$tagihanId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,14 +41,14 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedArsipRoute = AuthenticatedArsipRouteImport.update({
+  id: '/arsip',
+  path: '/arsip',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedBerandaRoute = AuthenticatedBerandaRouteImport.update({
   id: '/beranda',
   path: '/beranda',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedEventRoute = AuthenticatedEventRouteImport.update({
-  id: '/event',
-  path: '/event',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedLaporanRoute = AuthenticatedLaporanRouteImport.update({
@@ -107,12 +108,18 @@ const AuthenticatedSiswaStudentIdRoute =
     path: '/$studentId',
     getParentRoute: () => AuthenticatedSiswaRoute,
   } as any)
+const AuthenticatedTagihanTagihanIdRoute =
+  AuthenticatedTagihanTagihanIdRouteImport.update({
+    id: '/$tagihanId',
+    path: '/$tagihanId',
+    getParentRoute: () => AuthenticatedTagihanRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/arsip': typeof AuthenticatedArsipRoute
   '/beranda': typeof AuthenticatedBerandaRoute
-  '/event': typeof AuthenticatedEventRoute
   '/laporan': typeof AuthenticatedLaporanRoute
   '/orang-tua': typeof AuthenticatedOrangTuaRoute
   '/pembayaran': typeof AuthenticatedPembayaranRoute
@@ -121,15 +128,16 @@ export interface FileRoutesByFullPath {
   '/pengguna': typeof AuthenticatedPenggunaRoute
   '/profil': typeof AuthenticatedProfilRoute
   '/siswa': typeof AuthenticatedSiswaRouteWithChildren
-  '/tagihan': typeof AuthenticatedTagihanRoute
+  '/tagihan': typeof AuthenticatedTagihanRouteWithChildren
   '/kuitansi/$nomor': typeof KuitansiNomorRoute
   '/siswa/$studentId': typeof AuthenticatedSiswaStudentIdRoute
+  '/tagihan/$tagihanId': typeof AuthenticatedTagihanTagihanIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/arsip': typeof AuthenticatedArsipRoute
   '/beranda': typeof AuthenticatedBerandaRoute
-  '/event': typeof AuthenticatedEventRoute
   '/laporan': typeof AuthenticatedLaporanRoute
   '/orang-tua': typeof AuthenticatedOrangTuaRoute
   '/pembayaran': typeof AuthenticatedPembayaranRoute
@@ -138,17 +146,18 @@ export interface FileRoutesByTo {
   '/pengguna': typeof AuthenticatedPenggunaRoute
   '/profil': typeof AuthenticatedProfilRoute
   '/siswa': typeof AuthenticatedSiswaRouteWithChildren
-  '/tagihan': typeof AuthenticatedTagihanRoute
+  '/tagihan': typeof AuthenticatedTagihanRouteWithChildren
   '/kuitansi/$nomor': typeof KuitansiNomorRoute
   '/siswa/$studentId': typeof AuthenticatedSiswaStudentIdRoute
+  '/tagihan/$tagihanId': typeof AuthenticatedTagihanTagihanIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_authenticated/arsip': typeof AuthenticatedArsipRoute
   '/_authenticated/beranda': typeof AuthenticatedBerandaRoute
-  '/_authenticated/event': typeof AuthenticatedEventRoute
   '/_authenticated/laporan': typeof AuthenticatedLaporanRoute
   '/_authenticated/orang-tua': typeof AuthenticatedOrangTuaRoute
   '/_authenticated/pembayaran': typeof AuthenticatedPembayaranRoute
@@ -157,17 +166,18 @@ export interface FileRoutesById {
   '/_authenticated/pengguna': typeof AuthenticatedPenggunaRoute
   '/_authenticated/profil': typeof AuthenticatedProfilRoute
   '/_authenticated/siswa': typeof AuthenticatedSiswaRouteWithChildren
-  '/_authenticated/tagihan': typeof AuthenticatedTagihanRoute
+  '/_authenticated/tagihan': typeof AuthenticatedTagihanRouteWithChildren
   '/kuitansi/$nomor': typeof KuitansiNomorRoute
   '/_authenticated/siswa/$studentId': typeof AuthenticatedSiswaStudentIdRoute
+  '/_authenticated/tagihan/$tagihanId': typeof AuthenticatedTagihanTagihanIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/auth'
+    | '/arsip'
     | '/beranda'
-    | '/event'
     | '/laporan'
     | '/orang-tua'
     | '/pembayaran'
@@ -179,12 +189,13 @@ export interface FileRouteTypes {
     | '/tagihan'
     | '/kuitansi/$nomor'
     | '/siswa/$studentId'
+    | '/tagihan/$tagihanId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
+    | '/arsip'
     | '/beranda'
-    | '/event'
     | '/laporan'
     | '/orang-tua'
     | '/pembayaran'
@@ -196,13 +207,14 @@ export interface FileRouteTypes {
     | '/tagihan'
     | '/kuitansi/$nomor'
     | '/siswa/$studentId'
+    | '/tagihan/$tagihanId'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/_authenticated/arsip'
     | '/_authenticated/beranda'
-    | '/_authenticated/event'
     | '/_authenticated/laporan'
     | '/_authenticated/orang-tua'
     | '/_authenticated/pembayaran'
@@ -214,6 +226,7 @@ export interface FileRouteTypes {
     | '/_authenticated/tagihan'
     | '/kuitansi/$nomor'
     | '/_authenticated/siswa/$studentId'
+    | '/_authenticated/tagihan/$tagihanId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -246,18 +259,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/arsip': {
+      id: '/_authenticated/arsip'
+      path: '/arsip'
+      fullPath: '/arsip'
+      preLoaderRoute: typeof AuthenticatedArsipRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/beranda': {
       id: '/_authenticated/beranda'
       path: '/beranda'
       fullPath: '/beranda'
       preLoaderRoute: typeof AuthenticatedBerandaRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/event': {
-      id: '/_authenticated/event'
-      path: '/event'
-      fullPath: '/event'
-      preLoaderRoute: typeof AuthenticatedEventRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/laporan': {
@@ -337,6 +350,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSiswaStudentIdRouteImport
       parentRoute: typeof AuthenticatedSiswaRoute
     }
+    '/_authenticated/tagihan/$tagihanId': {
+      id: '/_authenticated/tagihan/$tagihanId'
+      path: '/$tagihanId'
+      fullPath: '/tagihan/$tagihanId'
+      preLoaderRoute: typeof AuthenticatedTagihanTagihanIdRouteImport
+      parentRoute: typeof AuthenticatedTagihanRoute
+    }
   }
 }
 
@@ -351,9 +371,20 @@ const AuthenticatedSiswaRouteChildren: AuthenticatedSiswaRouteChildren = {
 const AuthenticatedSiswaRouteWithChildren =
   AuthenticatedSiswaRoute._addFileChildren(AuthenticatedSiswaRouteChildren)
 
+interface AuthenticatedTagihanRouteChildren {
+  AuthenticatedTagihanTagihanIdRoute: typeof AuthenticatedTagihanTagihanIdRoute
+}
+
+const AuthenticatedTagihanRouteChildren: AuthenticatedTagihanRouteChildren = {
+  AuthenticatedTagihanTagihanIdRoute: AuthenticatedTagihanTagihanIdRoute,
+}
+
+const AuthenticatedTagihanRouteWithChildren =
+  AuthenticatedTagihanRoute._addFileChildren(AuthenticatedTagihanRouteChildren)
+
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedArsipRoute: typeof AuthenticatedArsipRoute
   AuthenticatedBerandaRoute: typeof AuthenticatedBerandaRoute
-  AuthenticatedEventRoute: typeof AuthenticatedEventRoute
   AuthenticatedLaporanRoute: typeof AuthenticatedLaporanRoute
   AuthenticatedOrangTuaRoute: typeof AuthenticatedOrangTuaRoute
   AuthenticatedPembayaranRoute: typeof AuthenticatedPembayaranRoute
@@ -362,12 +393,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPenggunaRoute: typeof AuthenticatedPenggunaRoute
   AuthenticatedProfilRoute: typeof AuthenticatedProfilRoute
   AuthenticatedSiswaRoute: typeof AuthenticatedSiswaRouteWithChildren
-  AuthenticatedTagihanRoute: typeof AuthenticatedTagihanRoute
+  AuthenticatedTagihanRoute: typeof AuthenticatedTagihanRouteWithChildren
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedArsipRoute: AuthenticatedArsipRoute,
   AuthenticatedBerandaRoute: AuthenticatedBerandaRoute,
-  AuthenticatedEventRoute: AuthenticatedEventRoute,
   AuthenticatedLaporanRoute: AuthenticatedLaporanRoute,
   AuthenticatedOrangTuaRoute: AuthenticatedOrangTuaRoute,
   AuthenticatedPembayaranRoute: AuthenticatedPembayaranRoute,
@@ -376,7 +407,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPenggunaRoute: AuthenticatedPenggunaRoute,
   AuthenticatedProfilRoute: AuthenticatedProfilRoute,
   AuthenticatedSiswaRoute: AuthenticatedSiswaRouteWithChildren,
-  AuthenticatedTagihanRoute: AuthenticatedTagihanRoute,
+  AuthenticatedTagihanRoute: AuthenticatedTagihanRouteWithChildren,
 }
 
 const AuthenticatedRouteRouteWithChildren =

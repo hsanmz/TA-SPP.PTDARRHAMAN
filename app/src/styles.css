@@ -567,26 +567,10 @@
   display: none !important;
 }
 
-@keyframes logo-pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.6;
-    transform: scale(0.93);
-  }
-}
-
 @keyframes ring-spin {
   to {
     transform: rotate(360deg);
   }
-}
-
-.animate-logo-pulse {
-  animation: logo-pulse 2s ease-in-out infinite;
 }
 
 .animate-ring-spin {
@@ -594,7 +578,27 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
-   STANDAR DOKUMEN CETAK & PREVIEW RESMI A4 (kuitansi & laporan)
+   STANDAR DOKUMEN CETAK & PREVIEW RESMI A5 LANDSCAPE (kuitansi)
+   Ukuran fisik presisi ISO A5 Landscape: 210mm x 148mm
+   ═══════════════════════════════════════════════════════════════════════ */
+.a5-receipt-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 210mm;
+  background-color: #ffffff;
+  color: #1a1a1a;
+  position: relative;
+  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .a5-receipt-page {
+    min-height: 148mm;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   STANDAR DOKUMEN CETAK & PREVIEW RESMI A4 (laporan)
    Ukuran fisik presisi: 210mm x 297mm (portrait) & 297mm x 210mm (landscape)
    ═══════════════════════════════════════════════════════════════════════ */
 .a4-document-page {
@@ -684,6 +688,10 @@
     size: A4 landscape;
     margin: 0;
   }
+  @page receipt-a5 {
+    size: A5 landscape;
+    margin: 0;
+  }
 
   html {
     color-scheme: light;
@@ -720,6 +728,23 @@
     box-shadow: none !important;
     border: none !important;
     margin: 0 !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  .a5-receipt-page {
+    page: receipt-a5;
+    width: 210mm !important;
+    min-width: 210mm !important;
+    max-width: 210mm !important;
+    height: 148mm !important;
+    min-height: 148mm !important;
+    max-height: 148mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
     page-break-after: avoid !important;
     break-after: avoid !important;
   }

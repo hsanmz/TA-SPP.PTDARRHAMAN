@@ -1,27 +1,30 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 import {
   ArrowLeft,
   CalendarDays,
-  CreditCard,
   FileText,
   GraduationCap,
+  Pencil,
   Phone,
   School,
+  Trash2,
   UserCheck,
   UserRound,
-  Users,
   Wallet,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { getStudent } from "@/lib/api/students";
+import { archiveStudent, getStudent, saveStudent } from "@/lib/api/students";
 import { detailStudentInvoices } from "@/lib/api/invoices";
 import { useAuth } from "@/lib/useAuth";
 import { rupiah, tanggal, BULAN } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -29,19 +32,28 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Modal } from "@/components/ui/modal";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
 import PageHeaderCard from "@/components/shared/PageHeaderCard";
 import PaymentStatusBadge from "@/components/shared/PaymentStatusBadge";
+import {
+  MAX_NAME,
+  PHONE_MAX_INPUT,
+  isValidPhone,
+  onlyDigits,
+  onlyPhoneChars,
+} from "@/lib/validation";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/siswa/$studentId")({
   ssr: false,
   head: ({ params }) => ({
     meta: [
-      { title: `Detail Siswa — SPP Digital` },
+      { title: `Detail Siswa — PayPTD` },
       { name: "description", content: `Riwayat SPP dan tagihan santri ${params.studentId}.` },
-      { property: "og:title", content: "Detail Siswa — SPP Digital" },
+      { property: "og:title", content: "Detail Siswa — PayPTD" },
       { property: "og:description", content: "Riwayat SPP dan tagihan santri." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -92,10 +104,24 @@ const TYPE_LABEL: Record<Invoice["type"], string> = {
 };
 
 function SiswaDetail() {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const { role, isAdmin, user } = useAuth();
   const { studentId } = Route.useParams();
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(currentYear);
+  const [editOpen, setEditOpen] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [form, setForm] = useState({
+    nis: "",
+    full_name: "",
+    gender: "",
+    class_name: "",
+    grade_level: "",
+    cohort: "",
+    status: "active" as Student["status"],
+    guardian_phone: "",
+  });
 
   const { data: student, isLoading } = useQuery({
     queryKey: ["student", studentId],
@@ -106,6 +132,64 @@ function SiswaDetail() {
     queryKey: ["student-invoices", studentId],
     queryFn: () => detailStudentInvoices({ data: { studentId } }),
   });
+
+  const saveEdit = useMutation({
+    mutationFn: () =>
+      saveStudent({
+        data: {
+          id: studentId,
+          nis: form.nis.trim(),
+          full_name: form.full_name.trim(),
+          gender: form.gender === "L" || form.gender === "P" ? form.gender : null,
+          class_name: form.class_name || null,
+          grade_level: form.grade_level ? Number(form.grade_level) : null,
+          cohort: form.cohort || null,
+          status: form.status,
+          guardian_phone: form.guardian_phone || null,
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Data siswa diperbarui");
+      setEditOpen(false);
+      void qc.invalidateQueries({ queryKey: ["student", studentId] });
+      void qc.invalidateQueries({ queryKey: ["students"] });
+      void qc.invalidateQueries({ queryKey: ["students-min"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const removeStudent = useMutation({
+    mutationFn: () => archiveStudent({ data: { id: studentId } }),
+    onSuccess: (res) => {
+      toast.success(
+        res.deleted
+          ? "Siswa dihapus permanen (belum ada transaksi)"
+          : "Siswa diarsipkan (soft delete) ke menu Arsip",
+      );
+      void qc.invalidateQueries({ queryKey: ["students"] });
+      void qc.invalidateQueries({ queryKey: ["students-min"] });
+      void qc.invalidateQueries({ queryKey: ["students-archived"] });
+      void navigate({ to: res.deleted ? "/siswa" : "/arsip" });
+    },
+    onError: (e: Error) => {
+      toast.error(e.message);
+      setConfirmArchive(false);
+    },
+  });
+
+  const openEditModal = (s: Student) => {
+    setForm({
+      nis: s.nis,
+      full_name: s.full_name,
+      gender: s.gender ?? "",
+      class_name: s.class_name ?? "",
+      grade_level: s.grade_level ? String(s.grade_level) : "",
+      cohort: s.cohort ?? "",
+      status: s.status,
+      guardian_phone: s.guardian_phone ?? "",
+    });
+    setEditOpen(true);
+  };
 
   const yearInvoices = invoices.filter((i) => i.period_year === null || i.period_year === year);
 
@@ -203,16 +287,37 @@ function SiswaDetail() {
           description={`Biodata lengkap santri, status akademik, pemetaan tagihan SPP 12 bulan, dan riwayat tagihan kegiatan.`}
           docKey="spp-detail-siswa"
           action={
-            <Button
-              variant="outline"
-              asChild
-              className="h-10 rounded-full px-4 text-xs sm:text-sm font-semibold gap-1.5 shadow-sm"
-            >
-              <Link to="/siswa">
-                <ArrowLeft className="h-4 w-4" />
-                <span>Kembali ke Siswa</span>
-              </Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => openEditModal(s)}
+                className="h-9 rounded-full px-3.5 text-xs font-semibold gap-1.5 bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span>Edit</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmArchive(true)}
+                className="h-9 rounded-full px-3.5 text-xs font-semibold gap-1.5 bg-white text-rose-600 border-rose-200 hover:bg-rose-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Hapus / Arsip</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                asChild
+                className="h-9 rounded-full px-3.5 text-xs font-semibold gap-1.5 bg-white"
+              >
+                <Link to="/siswa">
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Kembali</span>
+                </Link>
+              </Button>
+            </div>
           }
           blocks={[
             {
@@ -394,6 +499,157 @@ function SiswaDetail() {
           )}
         </Card>
       </div>
+
+      {/* Modal Edit Biodata Siswa */}
+      <Modal
+        isOpen={editOpen}
+        onClose={() => setEditOpen(false)}
+        title="Ubah Data Siswa"
+        description="Perbarui biodata, kelas, atau status santri."
+        size="lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEditOpen(false)} disabled={saveEdit.isPending}>
+              Batal
+            </Button>
+            <Button
+              onClick={() => saveEdit.mutate()}
+              disabled={
+                saveEdit.isPending ||
+                form.nis.trim().length < 3 ||
+                form.full_name.trim().length < 1 ||
+                (Boolean(form.grade_level) &&
+                  (Number(form.grade_level) < 1 || Number(form.grade_level) > 12)) ||
+                (Boolean(form.cohort) && !/^\d{4}$/.test(form.cohort)) ||
+                (Boolean(form.guardian_phone.trim()) && !isValidPhone(form.guardian_phone))
+              }
+            >
+              {saveEdit.isPending ? "Menyimpan..." : "Simpan Perubahan"}
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-nis" className="text-xs">
+              NIS *
+            </Label>
+            <Input
+              id="edit-nis"
+              inputMode="numeric"
+              maxLength={20}
+              value={form.nis}
+              onChange={(e) => setForm({ ...form, nis: onlyDigits(e.target.value, 20) })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-name" className="text-xs">
+              Nama Lengkap *
+            </Label>
+            <Input
+              id="edit-name"
+              maxLength={MAX_NAME}
+              value={form.full_name}
+              onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-gender" className="text-xs">
+              Jenis Kelamin
+            </Label>
+            <Select
+              value={form.gender || "none"}
+              onValueChange={(v) => setForm({ ...form, gender: v === "none" ? "" : v })}
+            >
+              <SelectTrigger id="edit-gender">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Belum dipilih</SelectItem>
+                <SelectItem value="L">Laki-laki (L)</SelectItem>
+                <SelectItem value="P">Perempuan (P)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-class" className="text-xs">
+              Kelas
+            </Label>
+            <Input
+              id="edit-class"
+              maxLength={50}
+              value={form.class_name}
+              onChange={(e) => setForm({ ...form, class_name: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-grade" className="text-xs">
+              Tingkat (1–12)
+            </Label>
+            <Input
+              id="edit-grade"
+              inputMode="numeric"
+              maxLength={2}
+              value={form.grade_level}
+              onChange={(e) => setForm({ ...form, grade_level: onlyDigits(e.target.value, 2) })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-cohort" className="text-xs">
+              Tahun Angkatan (4 digit)
+            </Label>
+            <Input
+              id="edit-cohort"
+              inputMode="numeric"
+              maxLength={4}
+              value={form.cohort}
+              onChange={(e) => setForm({ ...form, cohort: onlyDigits(e.target.value, 4) })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-phone" className="text-xs">
+              Nomor WhatsApp Wali
+            </Label>
+            <Input
+              id="edit-phone"
+              type="tel"
+              maxLength={PHONE_MAX_INPUT}
+              value={form.guardian_phone}
+              onChange={(e) => setForm({ ...form, guardian_phone: onlyPhoneChars(e.target.value) })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-status" className="text-xs">
+              Status Siswa
+            </Label>
+            <Select
+              value={form.status}
+              onValueChange={(v) => setForm({ ...form, status: v as Student["status"] })}
+            >
+              <SelectTrigger id="edit-status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="active">Aktif</SelectItem>
+                <SelectItem value="graduated">Lulus</SelectItem>
+                <SelectItem value="inactive">Nonaktif</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Dialog Konfirmasi Hapus / Arsipkan Siswa */}
+      <ConfirmDialog
+        isOpen={confirmArchive}
+        onClose={() => setConfirmArchive(false)}
+        onConfirm={() => removeStudent.mutate()}
+        title="Hapus / Arsipkan Siswa Ini?"
+        message="Jika santri belum memiliki riwayat transaksi pembayaran sama sekali, data akan dihapus permanen. Jika sudah memiliki minimal 1 pembayaran, data akan diarsipkan (soft delete) ke menu Arsip."
+        confirmLabel="Hapus / Arsipkan"
+        variant="destructive"
+        loading={removeStudent.isPending}
+      />
     </AppShell>
   );
 }

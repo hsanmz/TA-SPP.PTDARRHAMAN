@@ -1,6 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import {
-  CalendarHeart,
+  Archive,
   FileText,
   LayoutDashboard,
   PieChart,
@@ -11,9 +12,9 @@ import {
   Users,
   UserSquare2,
 } from "lucide-react";
-import { type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { API_BASE } from "@/api/client";
-import { useBrand } from "@/hooks/useBrand";
+import { BRAND_ASSETS } from "@/lib/brand";
 import { logout, type AuthUser } from "@/lib/auth-functions";
 import { setToken } from "@/lib/session";
 import { currentSemester } from "@/lib/semester";
@@ -31,10 +32,10 @@ const adminNav: Item[] = [
   { to: "/siswa", label: "Siswa", icon: Users },
   { to: "/orang-tua", label: "Orang Tua", icon: UserSquare2 },
   { to: "/tagihan", label: "Tagihan", icon: FileText },
-  { to: "/event", label: "Event", icon: CalendarHeart },
   { to: "/pembayaran", label: "Pembayaran", icon: Receipt },
   { to: "/pengeluaran", label: "Pengeluaran", icon: TrendingDown },
   { to: "/laporan", label: "Laporan", icon: PieChart },
+  { to: "/arsip", label: "Arsip", icon: Archive },
   { to: "/pengaturan", label: "Pengaturan", icon: Settings },
 ];
 
@@ -64,15 +65,9 @@ const RouterDashboardLink: DashboardLinkComponent = ({
   </Link>
 );
 
-export function AppShell({
-  role,
-  title,
-  description,
-  breadcrumb,
-  actions,
-  user,
-  children,
-}: {
+const InsideAppShellContext = createContext(false);
+
+type AppShellProps = {
   role: "superadmin" | "admin" | "parent";
   title?: string;
   description?: string;
@@ -80,12 +75,28 @@ export function AppShell({
   actions?: ReactNode;
   user?: AuthUser | null;
   children: ReactNode;
-}) {
+};
+
+export function AppShell(props: AppShellProps) {
+  const insideShell = useContext(InsideAppShellContext);
+  if (insideShell) {
+    return <>{props.children}</>;
+  }
+  return <AppShellInner {...props} />;
+}
+
+function AppShellInner({
+  role,
+  breadcrumb,
+  actions,
+  user,
+  children,
+}: AppShellProps) {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const items = role === "parent" ? parentNav : role === "superadmin" ? superadminNav : adminNav;
   const semester = currentSemester();
-  const { logoUrl, faviconUrl } = useBrand(API_BASE);
 
   const activeFor = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -104,6 +115,7 @@ export function AppShell({
 
   const signOut = async () => {
     await logout().catch(() => {});
+    qc.clear();
     setToken(null);
     void navigate({ to: "/auth" });
   };
@@ -120,14 +132,11 @@ export function AppShell({
       brand={{
         name: "PTDARRAHMAN",
         subtitle: brandSubtitle,
-        faviconUrl: faviconUrl || logoUrl || "/logo.png",
-        logoUrl: faviconUrl || logoUrl || "/logo.png",
+        faviconUrl: BRAND_ASSETS.faviconUrl,
+        logoUrl: BRAND_ASSETS.logoUrl,
       }}
       navGroups={navGroups}
       renderLink={RouterDashboardLink}
-      onNavigate={(item) => {
-        if (item.href) void navigate({ to: item.href });
-      }}
       apiBase={API_BASE}
       storageKey="ppdb_collapsed"
       roleLabel={dialogLabel[role] ?? role}
@@ -142,10 +151,9 @@ export function AppShell({
       onProfile={() => void navigate({ to: "/profil" })}
       onLogout={signOut}
       showViewSite={false}
-      contentClassName="animate-fade-in"
       headerRight={actions ? <div className="flex items-center gap-2">{actions}</div> : undefined}
     >
-      {children}
+      <InsideAppShellContext.Provider value={true}>{children}</InsideAppShellContext.Provider>
     </DashboardShell>
   );
 }

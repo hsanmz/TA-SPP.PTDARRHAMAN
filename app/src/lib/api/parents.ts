@@ -1,7 +1,7 @@
 ﻿import { createServerFn } from "@tanstack/react-start";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/lib/db/client";
+import { chunkArray, db, withTransaction } from "@/lib/db/client";
 import {
   parentStudents,
   parents,
@@ -11,7 +11,80 @@ import {
   users,
 } from "../../../drizzle/schema";
 import { requireAdmin } from "@/lib/backend/auth";
-import { logAudit } from "@/lib/backend/audit";
+import { hashPassword } from "@/lib/backend/crypto";
+import {
+  deliverCredentials,
+  generateTempPassword,
+  type DeliveryResult,
+} from "@/lib/backend/delivery";
+import {
+  nameSchema,
+  optionalEmailSchema,
+  optionalPhoneSchema,
+  optionalText,
+  usernameSchema,
+} from "@/lib/backend/validation-schema";
+import { MAX_ADDRESS, normalizePhone, USERNAME_MAX, USERNAME_MIN } from "@/lib/validation";
+
+export interface ParentCredentialResponse {
+  ok: true;
+  parentId: string;
+  username: string;
+  delivery: DeliveryResult;
+  tempPassword?: string;
+}
+
+async function usernameTaken(username: string): Promise<boolean> {
+  const row = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.username, username))
+    .get();
+  return Boolean(row);
+}
+
+function usernameBase(fullName: string): string {
+  const base = fullName
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/[._]{2,}/g, ".")
+    .replace(/^[._]+|[._]+$/g, "")
+    .slice(0, 24);
+  if (base.length >= USERNAME_MIN) return base;
+  return `wali.${Date.now().toString(36).slice(-5)}`;
+}
+
+async function uniqueUsername(base: string): Promise<string> {
+  let candidate = base.slice(0, USERNAME_MAX);
+  let counter = 1;
+  while (await usernameTaken(candidate)) {
+    const suffix = String(counter++);
+    candidate = `${base.slice(0, USERNAME_MAX - suffix.length - 1)}.${suffix}`;
+  }
+  return candidate;
+}
+
+async function assertStudentsExist(studentIds: string[]): Promise<string[]> {
+  const ids = [...new Set(studentIds)];
+  if (ids.length === 0) throw new Error("Pilih minimal satu siswa untuk dihubungkan.");
+  const found = (
+    await Promise.all(
+      chunkArray(ids, 50).map((batch) =>
+        db
+          .select({ id: students.id })
+          .from(students)
+          .where(and(inArray(students.id, batch), isNull(students.deleted_at)))
+          .all(),
+      ),
+    )
+  ).flat();
+  if (found.length !== ids.length) {
+    throw new Error("Ada siswa yang tidak ditemukan atau sudah dihapus.");
+  }
+  return ids;
+}
 
 export const listParents = createServerFn({ method: "GET" }).handler(async () => {
   await requireAdmin();
@@ -43,30 +116,181 @@ export const listParentStudents = createServerFn({ method: "GET" }).handler(asyn
 export const createParent = createServerFn({ method: "POST" })
   .validator(
     z.object({
-      full_name: z.string().min(1).max(100),
-      phone: z.string().min(1).max(30),
-      email: z.string().max(120).nullable().optional(),
-      address: z.string().max(255).nullable().optional(),
-      username: z.string().max(30).nullable().optional(),
+      full_name: nameSchema,
+      phone: optionalPhoneSchema,
+      email: optionalEmailSchema,
+      address: optionalText(MAX_ADDRESS),
+      username: usernameSchema.optional().nullable(),
+      student_ids: z.array(z.string().min(1)).min(1, "Pilih minimal satu siswa untuk dihubungkan."),
+    }),
+  )
+  .handler(async ({ data }): Promise<ParentCredentialResponse> => {
+    await requireAdmin();
+    const studentIds = await assertStudentsExist(data.student_ids);
+
+    const username = data.username
+      ? data.username.toLowerCase()
+      : await uniqueUsername(usernameBase(data.full_name));
+    if (data.username && (await usernameTaken(username))) {
+      throw new Error("Username sudah dipakai.");
+    }
+
+    const password = generateTempPassword();
+    const phone = data.phone?.trim() ? normalizePhone(data.phone) : "";
+    const email = data.email?.trim() || null;
+
+    const created = await withTransaction(async (tx) => {
+      const insertedUser = await tx
+        .insert(users)
+        .values({
+          username,
+          full_name: data.full_name,
+          phone: phone || null,
+          email,
+          password_hash: await hashPassword(password),
+        })
+        .returning();
+      const account = insertedUser[0];
+      if (!account) throw new Error("Gagal membuat akun wali.");
+
+      await tx.insert(userRoles).values({ user_id: account.id, role: "parent" });
+
+      const insertedParent = await tx
+        .insert(parents)
+        .values({
+          user_id: account.id,
+          username,
+          full_name: data.full_name,
+          phone,
+          email,
+          address: data.address?.trim() || null,
+        })
+        .returning();
+      const parent = insertedParent[0];
+      if (!parent) throw new Error("Gagal menyimpan data wali.");
+
+      for (const batch of chunkArray(studentIds, 20)) {
+        await tx
+          .insert(parentStudents)
+          .values(batch.map((studentId) => ({ parent_id: parent.id, student_id: studentId })));
+      }
+
+      return { parentId: parent.id, fullName: account.full_name };
+    });
+
+    const delivery = await deliverCredentials({
+      fullName: created.fullName,
+      username,
+      password,
+      phone,
+      email,
+      roleLabel: "Wali Santri",
+    });
+
+    return {
+      ok: true,
+      parentId: created.parentId,
+      username,
+      delivery,
+      ...(delivery.sent ? {} : { tempPassword: password }),
+    };
+  });
+
+export const updateParent = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      id: z.string().min(1),
+      full_name: nameSchema,
+      phone: optionalPhoneSchema,
+      email: optionalEmailSchema,
+      address: optionalText(MAX_ADDRESS),
     }),
   )
   .handler(async ({ data }) => {
-    const user = await requireAdmin();
-    await db.insert(parents).values({
-      full_name: data.full_name.trim(),
-      phone: data.phone.trim(),
-      email: data.email?.trim() || null,
-      address: data.address?.trim() || null,
-      username: data.username?.trim().toLowerCase() || null,
+    await requireAdmin();
+    const existing = await db
+      .select()
+      .from(parents)
+      .where(and(eq(parents.id, data.id), isNull(parents.deleted_at)))
+      .get();
+    if (!existing) throw new Error("Data orang tua tidak ditemukan.");
+
+    const phone = data.phone?.trim() ? normalizePhone(data.phone) : "";
+    const email = data.email?.trim() || null;
+    const address = data.address?.trim() || null;
+
+    await withTransaction(async (tx) => {
+      await tx
+        .update(parents)
+        .set({
+          full_name: data.full_name.trim(),
+          phone,
+          email,
+          address,
+        })
+        .where(eq(parents.id, existing.id));
+
+      if (existing.user_id) {
+        await tx
+          .update(users)
+          .set({
+            full_name: data.full_name.trim(),
+            phone: phone || null,
+            email,
+            updated_at: new Date(),
+          })
+          .where(eq(users.id, existing.user_id));
+      }
     });
-    void logAudit(user.id, "create_parent", "parent", undefined, { name: data.full_name });
+
     return { ok: true };
+  });
+
+export const resetParentPassword = createServerFn({ method: "POST" })
+  .validator(z.object({ parentId: z.string().min(1) }))
+  .handler(async ({ data }): Promise<ParentCredentialResponse> => {
+    await requireAdmin();
+    const parent = await db
+      .select()
+      .from(parents)
+      .where(and(eq(parents.id, data.parentId), isNull(parents.deleted_at)))
+      .get();
+    if (!parent) throw new Error("Data wali tidak ditemukan.");
+    if (!parent.user_id) throw new Error("Wali ini belum memiliki akun login.");
+
+    const account = await db.select().from(users).where(eq(users.id, parent.user_id)).get();
+    if (!account) throw new Error("Akun login wali tidak ditemukan.");
+
+    const password = generateTempPassword();
+    await db
+      .update(users)
+      .set({ password_hash: await hashPassword(password), updated_at: new Date() })
+      .where(eq(users.id, account.id));
+    await db.delete(sessions).where(eq(sessions.user_id, account.id));
+
+    const delivery = await deliverCredentials({
+      fullName: parent.full_name,
+      username: account.username,
+      password,
+      phone: parent.phone || account.phone,
+      email: parent.email || account.email,
+      roleLabel: "Wali Santri",
+    });
+
+    return {
+      ok: true,
+      parentId: parent.id,
+      username: account.username,
+      delivery,
+      ...(delivery.sent ? {} : { tempPassword: password }),
+    };
   });
 
 export const addParentStudentLink = createServerFn({ method: "POST" })
   .validator(z.object({ parentId: z.string().min(1), studentId: z.string().min(1) }))
   .handler(async ({ data }) => {
-    const user = await requireAdmin();
+    await requireAdmin();
+    await assertStudentsExist([data.studentId]);
     const exists = await db
       .select()
       .from(parentStudents)
@@ -81,37 +305,40 @@ export const addParentStudentLink = createServerFn({ method: "POST" })
     await db
       .insert(parentStudents)
       .values({ parent_id: data.parentId, student_id: data.studentId });
-    void logAudit(user.id, "link_parent_student", "parent_student", undefined, {
-      parent: data.parentId,
-      student: data.studentId,
-    });
     return { ok: true };
   });
 
 export const removeParentStudentLink = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
-    const user = await requireAdmin();
+    await requireAdmin();
     await db.delete(parentStudents).where(eq(parentStudents.id, data.id));
-    void logAudit(user.id, "unlink_parent_student", "parent_student", data.id);
     return { ok: true };
   });
 
 export const deleteParent = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
-    const user = await requireAdmin();
-    // Bersihkan keterhubungan santri secara eksplisit untuk menjaga integritas relasional
-    await db.delete(parentStudents).where(eq(parentStudents.parent_id, data.id));
-    await db.delete(parents).where(eq(parents.id, data.id));
-    void logAudit(user.id, "delete_parent", "parent", data.id);
+    await requireAdmin();
+    const parent = await db.select().from(parents).where(eq(parents.id, data.id)).get();
+    if (!parent) throw new Error("Data wali tidak ditemukan.");
+
+    await withTransaction(async (tx) => {
+      await tx.delete(parentStudents).where(eq(parentStudents.parent_id, data.id));
+      await tx.delete(parents).where(eq(parents.id, data.id));
+      if (parent.user_id) {
+        await tx.delete(sessions).where(eq(sessions.user_id, parent.user_id));
+        await tx.delete(userRoles).where(eq(userRoles.user_id, parent.user_id));
+        await tx.delete(users).where(eq(users.id, parent.user_id));
+      }
+    });
     return { ok: true };
   });
 
 export const toggleParentUserActive = createServerFn({ method: "POST" })
   .validator(z.object({ parentId: z.string().min(1), active: z.boolean() }))
   .handler(async ({ data }) => {
-    const user = await requireAdmin();
+    await requireAdmin();
     const parent = await db.select().from(parents).where(eq(parents.id, data.parentId)).get();
     if (!parent) throw new Error("Data orang tua tidak ditemukan.");
     if (!parent.user_id) throw new Error("Wali ini belum memiliki akun login terhubung.");
@@ -124,22 +351,14 @@ export const toggleParentUserActive = createServerFn({ method: "POST" })
     if (!data.active) {
       await db.delete(sessions).where(eq(sessions.user_id, parent.user_id));
     }
-
-    void logAudit(
-      user.id,
-      data.active ? "activate_parent_user" : "deactivate_parent_user",
-      "parent",
-      data.parentId,
-      { userId: parent.user_id, active: data.active },
-    );
     return { ok: true, active: data.active };
   });
 
 export const linkParentAccount = createServerFn({ method: "POST" })
-  .validator(z.object({ parentId: z.string().min(1), username: z.string().min(1).max(30) }))
+  .validator(z.object({ parentId: z.string().min(1), username: usernameSchema }))
   .handler(async ({ data }) => {
-    const user = await requireAdmin();
-    const username = data.username.trim().toLowerCase();
+    await requireAdmin();
+    const username = data.username.toLowerCase();
     const account = await db.select().from(users).where(eq(users.username, username)).get();
     if (!account) throw new Error("Username tidak ditemukan.");
     const parent = await db.select().from(parents).where(eq(parents.id, data.parentId)).get();
@@ -157,7 +376,5 @@ export const linkParentAccount = createServerFn({ method: "POST" })
     if (!hasParentRole) {
       await db.insert(userRoles).values({ user_id: account.id, role: "parent" });
     }
-
-    void logAudit(user.id, "link_parent_account", "parent", data.parentId, { username });
     return { ok: true, username: account.username };
   });

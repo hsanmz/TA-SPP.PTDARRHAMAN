@@ -40,7 +40,7 @@ Project saat ini (November 2026) adalah **rewrite total** menggunakan **TanStack
 | **Arsitektur** | Monolitik MVC (PHP + Blade) | Full-Stack SSR (TypeScript, single codebase) |
 | **Deployment** | — | **Cloudflare Workers** via Wrangler |
 | **Notifikasi Eksternal** | SMTP/Mailpit | — (WhatsApp manual via link) |
-| **Payment Gateway** | — (tidak ada) | QRIS (manual upload bukti) + Admin konfirmasi |
+| **Payment Gateway** | — (tidak ada) | Payment Gateway (`payment_gateway`/`qris`), Transfer Bank (`transfer`), & Tunai (`cash`/`offline`) |
 
 ---
 
@@ -348,7 +348,8 @@ audit_logs.user_id ────────────────────�
 | Konfirmasi (approve) | ✅ | ✅ |
 | Tolak dengan alasan | ✅ | ✅ |
 | Batalkan (void) pembayaran terkonfirmasi | — | ✅ |
-| Input tunai manual oleh admin | ✅ | ✅ (`recordPayment`) |
+| Input pembayaran manual oleh admin | ✅ | ✅ (`recordPayment` / `recordBatchPayment` dengan pilihan **Tunai** atau **Transfer Rekening**) |
+| Filter kanal dana pembayaran | — | ✅ (Tunai, Transfer Rekening, Payment Gateway di `/pembayaran`) |
 | Upload bukti transfer (wali) | ✅ | ✅ (compressed WebP → D1 storage) |
 | Nomor kuitansi otomatis | — | ✅ (`buildReceiptNumber`) |
 | Kuitansi digital (QR code) | — | ✅ (`/kuitansi/$nomor`) |
@@ -368,11 +369,12 @@ audit_logs.user_id ────────────────────�
 
 | Fitur | PRD-v1 | Implementasi Aktual |
 |---|---|---|
-| Laporan per semester/periode | ✅ | ✅ |
-| Ekspor Excel | ✅ | ✅ (SheetJS — client-side) |
+| Laporan per semester/periode & keseluruhan | ✅ | ✅ (`Per Semester` & `Keseluruhan (Semua Periode)`) |
+| Rincian per kanal dana & infaq | — | ✅ (Tunai, Transfer Rekening, Payment Gateway: jumlah transaksi, pokok, infaq, total) |
+| Ekspor Excel | ✅ | ✅ (SheetJS — client-side, mencakup kanal dana & infaq) |
 | Rekap SPP 12-bulan per siswa | — | ✅ |
 | Laporan arus kas (penerimaan vs pengeluaran) | ✅ | ✅ |
-| Ekspor PDF | ✅ | ❌ (belum, hanya Excel) |
+| Cetak / Ekspor PDF | ✅ | ✅ (`window.print()` layout cetak rapi) |
 
 ### 6.8 Pengaturan
 
@@ -432,10 +434,11 @@ Bukti transfer disimpan sebagai base64 di tabel `payment_proofs` di Cloudflare D
 | **Siswa CRUD** | ✅ Lengkap | Soft-delete, detail per siswa |
 | **Orang Tua** | ✅ Lengkap | Link/unlink ke siswa |
 | **Tagihan** | ✅ Lengkap | SPP, non-SPP, event, cicilan |
-| **Pembayaran** | ✅ Lengkap & Atomik | Konfirmasi, tolak, void, tunai, isolasi riwayat anak wali, proteksi race condition D1/Drizzle |
+| **Pembayaran** | ✅ Lengkap & Atomik | Konfirmasi, tolak, void, kanal Tunai/Transfer/Payment Gateway, isolasi riwayat anak wali, proteksi race condition D1/Drizzle |
 | **Kuitansi Digital** | ✅ Lengkap | QR code, shareable link |
-| **Pengeluaran** | ✅ Lengkap | CRUD, kategori |
-| **Laporan** | ✅ Lengkap | Per semester, ekspor Excel |
+| **Pengeluaran** | ✅ Lengkap | CRUD, kategori, responsive desktop/mobile |
+| **Laporan** | ✅ Lengkap | Filter Keseluruhan & Per Semester, rincian Tunai/Transfer/Payment Gateway & Infaq per kanal, ekspor Excel, cetak PDF |
+| **Arsip** | ✅ Lengkap | Detail read-only modal untuk tagihan & siswa diarsipkan, serta fitur Pulihkan (restore) |
 | **Pengaturan** | ✅ Lengkap | SPP, bank, profil, kategori |
 | **Pengguna** | ✅ Lengkap | Superadmin kelola admin |
 | **Profil** | ✅ Lengkap | Edit info + ganti password |

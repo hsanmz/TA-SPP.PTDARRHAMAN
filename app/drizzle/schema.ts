@@ -16,7 +16,7 @@ export type AppRole = "admin" | "parent" | "superadmin";
 export type StudentStatus = "active" | "graduated" | "inactive";
 export type InvoiceType = "spp" | "non_spp" | "event";
 export type InvoiceStatus = "unpaid" | "partial" | "paid" | "cancelled";
-export type PaymentMethod = "qris" | "offline";
+export type PaymentMethod = "cash" | "transfer" | "payment_gateway" | "qris" | "offline";
 export type PaymentStatus = "pending" | "confirmed" | "rejected" | "voided";
 
 const id = (name = "id") =>
@@ -127,6 +127,7 @@ export const parentStudents = sqliteTable(
 
 export const sppSettings = sqliteTable("spp_settings", {
   id: id(),
+  // Diisi otomatis dari semester berjalan. Tidak ada pengaturan manual tahun ajaran.
   academic_year: text("academic_year").notNull(),
   grade_level: integer("grade_level"),
   class_name: text("class_name"),
@@ -148,6 +149,7 @@ export const events = sqliteTable(
     deadline: dateStr("deadline"),
     grace_months: integer("grace_months").notNull().default(3),
     allow_installment: integer("allow_installment", { mode: "boolean" }).notNull().default(true),
+    min_installment: integer("min_installment"),
     deleted_at: integer("deleted_at", { mode: "timestamp_ms" }),
     created_at: time("created_at").notNull(),
   },
@@ -165,6 +167,7 @@ export const invoices = sqliteTable(
     title: text("title").notNull(),
     description: text("description"),
     event_id: text("event_id").references(() => events.id, { onDelete: "set null" }),
+    group_id: text("group_id"),
     period_month: integer("period_month"),
     period_year: integer("period_year"),
     amount: integer("amount").notNull(),
@@ -175,6 +178,7 @@ export const invoices = sqliteTable(
     due_date: dateStr("due_date"),
     grace_until: dateStr("grace_until"),
     allow_installment: integer("allow_installment", { mode: "boolean" }).notNull().default(false),
+    min_installment: integer("min_installment"),
     deleted_at: integer("deleted_at", { mode: "timestamp_ms" }),
     deleted_by: text("deleted_by").references(() => users.id, { onDelete: "set null" }),
     created_at: time("created_at").notNull(),
@@ -188,6 +192,7 @@ export const invoices = sqliteTable(
       .where(sql`${t.type} = 'event'`),
     index("invoices_student_deleted_idx").on(t.student_id, t.deleted_at),
     index("invoices_type_period_idx").on(t.type, t.period_year, t.period_month, t.deleted_at),
+    index("invoices_group_idx").on(t.group_id, t.deleted_at),
     index("invoices_status_idx").on(t.status, t.deleted_at),
   ],
 );
@@ -202,7 +207,9 @@ export const payments = sqliteTable(
       .references(() => students.id, { onDelete: "restrict" }),
     amount: integer("amount").notNull().default(0),
     infaq_amount: integer("infaq_amount").notNull().default(0),
-    method: text("method", { enum: ["qris", "offline"] }).notNull(),
+    method: text("method", {
+      enum: ["cash", "transfer", "payment_gateway", "qris", "offline"],
+    }).notNull(),
     status: text("status", { enum: ["pending", "confirmed", "rejected", "voided"] })
       .notNull()
       .default("pending"),
@@ -247,38 +254,8 @@ export const schoolSettings = sqliteTable("school_settings", {
   phone: text("phone"),
   email: text("email"),
   tagline: text("tagline"),
-  bank_name: text("bank_name"),
-  bank_account_name: text("bank_account_name"),
-  bank_account_number: text("bank_account_number"),
-  qris_content: text("qris_content"),
   updated_at: integer("updated_at", { mode: "timestamp_ms" }).$defaultFn(() => new Date()),
 });
-
-export const bankAccounts = sqliteTable(
-  "bank_accounts",
-  {
-    id: id(),
-    bank_name: text("bank_name").notNull(),
-    account_number: text("account_number").notNull(),
-    account_holder: text("account_holder").notNull(),
-    is_active: integer("is_active", { mode: "boolean" }).notNull().default(true),
-    created_at: time("created_at").notNull(),
-  },
-  (t) => [index("bank_accounts_active_idx").on(t.is_active)],
-);
-
-export const academicYears = sqliteTable(
-  "academic_years",
-  {
-    id: id(),
-    name: text("name").notNull().unique(),
-    start_date: dateStr("start_date"),
-    end_date: dateStr("end_date"),
-    is_active: integer("is_active", { mode: "boolean" }).notNull().default(true),
-    created_at: time("created_at").notNull(),
-  },
-  (t) => [index("academic_years_active_idx").on(t.is_active)],
-);
 
 export const billCategories = sqliteTable(
   "bill_categories",
@@ -291,24 +268,6 @@ export const billCategories = sqliteTable(
     created_at: time("created_at").notNull(),
   },
   (t) => [index("bill_categories_active_idx").on(t.is_active)],
-);
-
-export const auditLogs = sqliteTable(
-  "audit_logs",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    user_id: text("user_id").references(() => users.id, { onDelete: "set null" }),
-    action: text("action").notNull(),
-    entity_type: text("entity_type"),
-    entity_id: text("entity_id"),
-    details: text("details"),
-    created_at: time("created_at").notNull(),
-  },
-  (t) => [
-    index("audit_logs_user_idx").on(t.user_id),
-    index("audit_logs_action_idx").on(t.action),
-    index("audit_logs_created_idx").on(t.created_at),
-  ],
 );
 
 export const schema = {
@@ -324,10 +283,7 @@ export const schema = {
   payments,
   expenses,
   schoolSettings,
-  bankAccounts,
-  academicYears,
   billCategories,
-  auditLogs,
 };
 
 export type Schema = typeof schema;

@@ -59,12 +59,34 @@ Sistem menggunakan **Drizzle ORM** dengan arsitektur **Cloudflare D1 Native Data
 2. **Local SQLite Fallback**: `data/ta-spp.db` untuk pengembangan offline tanpa jaringan dan testing otomatis (`bun test`).
 3. **Turso**: Telah sepenuhnya dihapus. Sistem 100% menggunakan Cloudflare D1.
 
+- **Tagihan Terpadu (Non-SPP Multi-Siswa/Per-Kelas & Event)**: Pembuatan tagihan Non-SPP (pilih 1 siswa, per kelas, atau banyak siswa sekaligus) dan Event (seluruh santri aktif atau pilih per kelas) dipusatkan di menu `/tagihan`, terhubung dengan **Kategori Tagihan** aktif dari Pengaturan (auto-fill judul & nominal default), lengkap dengan opsi cicilan dan minimal cicilan. Pada daftar `/tagihan`, tagihan Non-SPP dan Event dikelompokkan 1 baris per grup/event (klik baris untuk membuka halaman monitoring).
+- **Monitoring Tagihan (`/tagihan/$tagihanId`)**: Halaman khusus untuk memantau progres pelunasan tagihan Non-SPP & Event per santri beserta CTA tab **Riwayat Pembayaran**. Klik baris nama santri di halaman monitoring untuk melihat modal riwayat pembayaran santri tersebut pada tagihan terkait.
+
 ### Variabel Lingkungan (`.env`)
 
 ```sh
 # Local Development & Testing (Offline SQLite)
 DATABASE_URL="file:./data/ta-spp.db"
 DATABASE_AUTH_TOKEN=""
+
+# WhatsApp Gateway (Fonnte / Simulasi) — Opsional untuk lokal, di produksi default "simulation" di wrangler.json
+WHATSAPP_PROVIDER="simulation"
+FONNTE_TOKEN=""
+APP_URL="https://payptd.hugoedmoundo.workers.dev"
+
+# Penyimpanan Bukti Bayar (Cloudinary) — Opsional, agar D1 tidak terbebani gambar base64
+CLOUDINARY_URL=""
+```
+
+### Deployment Produksi (Cloudflare Workers)
+
+Seluruh perintah `wrangler` harus dijalankan dari direktori `app/` (tempat `wrangler.json` berada):
+
+```sh
+cd app
+bunx wrangler secret put FONNTE_TOKEN     # Masukkan token device Fonnte
+bunx wrangler secret put CLOUDINARY_URL   # Masukkan cloudinary://<api_key>:<api_secret>@<cloud_name>
+bun run deploy                            # Vite build + wrangler deploy
 ```
 
 ### Menjalankan Aplikasi
@@ -109,7 +131,7 @@ Sistem mengadopsi 100% design system dan komponen antarmuka dari **Project PPDB*
 1. **Halaman Login (`/auth`)**:
    - Layout kartu tunggal terpusat penuh (_single centered card_) yang identik 100% dengan `apps/companyprofile` dan `apps/superadmin`.
    - Kanvas latar belakang warna gading (_Ivory_ `--bg` / `#F7F5F0`), lapisan gradasi diagonal halus, pola titik geometris islami (`.bg-pattern-dots`), serta dua bola cahaya ambient blur (`w-72` emerald di kanan atas dan `w-96` emas di kiri bawah).
-   - `AuthCard` proporsional ramping (`max-w-[22rem]`), garis aksen gradasi atas 1px (`linear-gradient(90deg, #1A6B47, #D4A853)`), badge resmi _Akses Terbatas_ berikon emas `ShieldCheck`, input berikon (`User`, `Lock`, toggle `Eye`/`EyeOff`), submit button dengan spinner, dan animasi geser ke formulir pemulihan akun `AuthRecoveryForm`.
+   - `AuthCard` proporsional ramping (`max-w-[23rem]`), garis aksen gradasi atas 1px (`linear-gradient(90deg, #1A6B47, #D4A853)`), logo statis, subtitle `payptd` (tanpa label _Akses Terbatas_), input berikon (`User`, `Lock`, toggle `Eye`/`EyeOff`), dan fitur **Lupa Kata Sandi** yang menggeser (_slide_) kartu untuk verifikasi username + nomor WhatsApp/email terdaftar dan mengirimkan kata sandi sementara otomatis dari sistem.
 
 2. **Halaman Profile Baru (`/profil`)**:
    - Layout grid dua kolom (`lg:grid-cols-[320px_1fr]`).
@@ -119,6 +141,7 @@ Sistem mengadopsi 100% design system dan komponen antarmuka dari **Project PPDB*
 3. **Integrasi Ganti Kata Sandi**:
    - Fitur ganti kata sandi disatukan langsung ke dalam halaman Profile (`/profil`) pada seksi _Ganti Password_.
    - Dialog terpisah (`PasswordDialog`) dan tombol gembok di header telah dihapus untuk alur navigasi terpadu.
+   - Penggantian kata sandi mewajibkan kata sandi lama dan otomatis mencabut sesi lain milik pengguna; sesi yang sedang dipakai tetap aktif.
 
 4. **Pembersihan Jejak & Branding Lovable**:
    - Seluruh artefak identitas Lovable (komentar template, file plan `.lovable/`, modul `lovable-error-reporting.ts`) telah dibersihkan secara total.
@@ -126,18 +149,25 @@ Sistem mengadopsi 100% design system dan komponen antarmuka dari **Project PPDB*
 
 5. **Paritas Komponen Dashboard (`@repo/ui` & `apps/ppdb` project-ppdb)**:
    - **Fondasi Warna & Token Tailwind v4**: Seluruh token semantik CSS (`--color-background`, `--color-card`, `--color-primary`, `--color-border`, dsb.) dibungkus menggunakan `hsl(var(...))` di `@theme inline`, memastikan Tailwind CSS v4 menghasilkan kode warna valid (bukan transparan) dan modifier opacity seperti `bg-primary/10` menghasilkan `color-mix()` yang akurat.
-   - **Kanvas & Kartu Kontras Tinggi**: Kanvas utama berlatar Gading Hangat (`#F7F5F0`, `bg-background`) dipadukan dengan permukaan kartu solid putih bersih (`#FFFFFF`, `bg-card` / `bg-white`), sudut melengkung `rounded-2xl`, dan garis batas halus (`border-slate-100` / `border-slate-200/80`), menghilangkan transparansi berlebih (*glassmorphism over*) agar data keuangan tajam dan mudah dibaca.
+   - **Kanvas & Kartu Kontras Tinggi**: Kanvas utama berlatar Gading Hangat (`#F7F5F0`, `bg-background`) dipadukan dengan permukaan kartu solid putih bersih (`#FFFFFF`, `bg-card` / `bg-white`), sudut melengkung `rounded-2xl`, dan garis batas halus (`border-slate-100` / `border-slate-200/80`), menghilangkan transparansi berlebih (_glassmorphism over_) agar data keuangan tajam dan mudah dibaca.
    - **Sidebar Bersih & Solid**: Mengadopsi `DashboardSidebar` dari `packages/ui` project-ppdb dengan latar solid `bg-white`, border pemisah `border-r border-slate-200/80`, bayangan halus `shadow-xs`, indikator bar aktif vertikal emerald, icon `LayoutDashboard` berlabel `"Dashboard"`, dan toggle collapse melayang beranimasi 180°.
    - **Header Utama & BrandMark**: Mengadopsi `DashboardHeader` solid `bg-white/95 backdrop-blur-md border-b border-slate-200/80`, `BrandMark` dinamis dengan monogram kaligrafi Arab `"ار"`, nama `"PTDARRAHMAN"`, serta titik indikator status emerald bercahaya (`bg-emerald-primary shadow-[0_0_4px_rgba(26,107,71,0.5)]`). Dilengkapi semantic search modal `Ctrl+K` dengan panel solid putih dan tombol menu mobile.
    - **Dropdown Profile**: Mengadopsi `DashboardProfileMenu` dengan tombol picu solid berborder halus, kartu profil gradasi emerald halus, avatar fallback emerald ke gelap, badge peran pill berikon dot hijau, opsi _"Lihat Profil"_, dan tombol _"Keluar"_ warna `text-rose-danger`.
    - **Dashboard Utama (`/beranda`)**: Identik dengan `AdminDashboardPage.tsx` di `apps/ppdb`, menggunakan `PageHeaderCard` berblok metrik dinamis (Semester Aktif, Status Kas dengan pulse dot, Santri Terdaftar), 4 kolom `StatCard`, Bento Grid grafik 6 bulan `GrowthChartCard` & alert `AttentionCard`, serta baris distribusi 3 kolom.
 6. **Paritas Desain UI Seluruh Halaman Operasional (Project PPDB Standards)**:
-   - **Kuitansi Resmi (`/kuitansi/$nomor`)**: Menggunakan `OfficialReceiptCard` resmi berheader zamrud pekat (`bg-emerald-950`), watermark perisai `ShieldCheck`, QR code verifikasi langsung, serta toolbar aksi di bagian atas (Kembali, Cetak Slip, WhatsApp, Salin Link).
-   - **Manajemen Tagihan (`/tagihan`)**: Tata letak tabel terpadu ala `DataPendaftarPage`, metrik `PageHeaderCard`, filter jenis (`SPP`, `Non-SPP`, `Event`) & status, `ToolbarCard`, dan baris tabel interaktif dengan progres cicilan dan badge dot status.
-   - **Monitoring Pembayaran (`/pembayaran`)**: Tata letak transaksi ala `PembayaranFormulirPage`, `PageHeaderCard` verifikasi kas, tabel bukti transfer, modal pratinjau bukti bayar, konfirmasi, tolak, dan batalkan.
-   - **Data Wali Murid (`/orang-tua`) & Pengeluaran (`/pengeluaran`)**: Tabel administrasi bersih dengan header `bg-emerald-primary/5`, pill badge status berindikator dot, dan modal tambah/kelola cepat.
-   - **Event & Kegiatan Santri (`/event`)**: Grid kartu gelombang modern dengan progress bar pelunasan, target dana, dan peserta terdaftar.
-   - **Data Siswa & Profil Detail (`/siswa` & `/siswa/$studentId`)**: Tabel santri berheader zamrud, status dot, avatar inisial, serta tampilan detail 12 bulan peta SPP (Ganjil & Genap).
+   - **Kuitansi Resmi (`/kuitansi/$nomor`)**: Menggunakan `OfficialReceiptCard` berformat **ISO A5 Landscape (`210mm × 148mm`)** layaknya kuitansi resmi Indonesia lengkap dengan kop lembaga, watermark logo pesantren (`/brand-mark.png`), baris *Sudah terima dari*, *Uang sejumlah (terbilang)*, *Untuk pembayaran*, kotak *Jumlah*, pengesahan bagian keuangan, QR code verifikasi langsung, serta toolbar aksi di bagian atas (Kembali, Cetak A5, WhatsApp, Salin Link).
+   - **Navigasi SPA Persisten & Hemat Kuota**: `AppShell` dirender persisten di layout `/_authenticated` (`route.tsx`), pengecekan sesi `me()` dan query tabel di-cache oleh React Query (`staleTime: 2–5 menit`) tanpa polling latar belakang 15 detik maupun double-navigation, sehingga perpindahan halaman instan.
+   - **Manajemen Tagihan (`/tagihan`, `/tagihan/$tagihanId`)**: Daftar Non-SPP & Event dikelompokkan 1 baris per grup/event (tanpa kolom aksi, tanpa scroll horizontal, dan tampilan kartu mobile). Klik baris membuka monitoring per santri & riwayat pembayaran beserta tombol Edit & Hapus; penghapusan melakukan hard delete jika belum ada pembayaran atau soft delete ke menu **Arsip** jika sudah ada pembayaran.
+   - **Halaman Arsip Read-Only (`/arsip`)**: Menu khusus di sidebar untuk meninjau data **Tagihan Diarsipkan** dan **Siswa Diarsipkan** (soft delete yang sudah memiliki transaksi pembayaran). Mengklik baris/item membuka modal detail arsip *read-only* langsung di halaman Arsip (daftar santri, riwayat pembayaran, kuitansi) tanpa berpindah ke halaman aktif, serta mendukung aksi **Pulihkan** (*restore*) dengan konfirmasi.
+   - **Monitoring Pembayaran (`/pembayaran`)**: Tabel desktop rapi & kartu mobile bersih dengan tombol aksi langsung (`Bukti`, `Konfirmasi`, `Tolak`, `Kuitansi`, `Void`), filter status dan kanal dana (`Tunai`, `Transfer (Rekening)`, `Payment Gateway`), serta pemilih kanal **Tunai** atau **Transfer (Rekening)** saat admin mencatat pembayaran manual (Payment Gateway khusus transaksi otomatis/online).
+   - **Laporan Keuangan (`/laporan`)**: Dilengkapi filter periode **Keseluruhan (Semua Periode)** dan **Per Semester**, pemisahan total & jumlah transaksi per kanal (**Tunai**, **Transfer Rekening**, **Payment Gateway**), rincian **Infaq** per kanal, komposisi sumber pemasukan, penerimaan per event, dan daftar pengeluaran operasional (ekspor Excel & cetak PDF).
+   - **Pengeluaran (`/pengeluaran`)**: Tabel desktop & tampilan kartu mobile terpisah tanpa scroll horizontal paksa di layar kecil.
+   - **Data Siswa (`/siswa`, `/siswa/$studentId`) & Wali Murid (`/orang-tua`)**: Tabel bersih tanpa kolom aksi dan tanpa scroll horizontal (kartu responsif di mobile); klik baris di `/siswa` membuka profil detail `/siswa/$studentId` (lengkap dengan CTA Edit dan Hapus/Arsip hard/soft delete), dan klik baris di `/orang-tua` membuka modal edit/kelola wali murid.
+
+7. **Aset Brand Statis (Logo, Favicon, Manifest)**:
+   - `app/public/` menyimpan `logo.png` (wordmark 1280×490) untuk kartu login, `brand-mark.png` (mark persegi 512×512) untuk tile sidebar, set favicon (`favicon.ico`, `favicon-16x16.png`, `favicon-32x32.png`, `favicon-48x48.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`), dan `site.webmanifest`.
+   - Semua aset dipetakan di `app/src/lib/brand.ts` (`BRAND_ASSETS`) dan dirujuk dari `head()` di `app/src/routes/__root.tsx`.
+   - Aplikasi ini tidak memiliki endpoint branding dinamis `/companyprofile/*`, upload logo/favicon, atau UI pengelolaannya. Logo dan ikon sepenuhnya static asset. Rincian berkas ada di `DESIGN.md` bagian 2.4.
 
 ---
 

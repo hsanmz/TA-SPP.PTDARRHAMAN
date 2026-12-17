@@ -16,6 +16,9 @@ interface DonutCardProps {
   items: DonutItem[];
   emptyText?: string;
   className?: string;
+  formatValue?: (value: number) => string;
+  centerLabel?: string;
+  centerValue?: string;
 }
 
 /**
@@ -29,9 +32,14 @@ export default function DonutCard({
   items,
   emptyText = "Belum ada data",
   className,
+  formatValue,
+  centerLabel = "total",
+  centerValue,
 }: DonutCardProps) {
   const visible = items.filter((i) => i.value > 0);
   const total = items.reduce((s, i) => s + i.value, 0);
+  const displayValue = (v: number) => (formatValue ? formatValue(v) : String(v));
+  const resolvedCenter = centerValue ?? (formatValue ? `${visible.length} pos` : String(total));
 
   return (
     <Card
@@ -65,24 +73,34 @@ export default function DonutCard({
                   </Pie>
                 </PieChart>
               </ResponsiveContainer>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-2xl font-bold text-slate-900">{total}</span>
-                <span className="text-[10px] uppercase tracking-wide text-slate-400">total</span>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
+                <span className="text-lg font-bold text-slate-900 leading-tight">
+                  {resolvedCenter}
+                </span>
+                <span className="text-[10px] uppercase tracking-wide text-slate-400">
+                  {centerLabel}
+                </span>
               </div>
             </div>
-            <ul className="w-full flex-1 space-y-2">
-              {visible.map((i) => (
-                <li key={i.label} className="flex items-center justify-between text-sm">
-                  <span className="inline-flex items-center gap-2 text-slate-600">
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: i.color }}
-                    />
-                    {i.label}
-                  </span>
-                  <span className="font-semibold text-slate-800">{i.value}</span>
-                </li>
-              ))}
+            <ul className="w-full flex-1 space-y-2.5">
+              {visible.map((i) => {
+                const pct = total > 0 ? Math.round((i.value / total) * 100) : 0;
+                return (
+                  <li key={i.label} className="flex items-center justify-between gap-2 text-sm">
+                    <span className="inline-flex min-w-0 items-center gap-2 text-slate-600">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: i.color }}
+                      />
+                      <span className="truncate">{i.label}</span>
+                    </span>
+                    <span className="shrink-0 font-mono text-xs font-semibold text-slate-800 sm:text-sm tabular-nums">
+                      {displayValue(i.value)}{" "}
+                      <span className="text-[11px] font-normal text-slate-400">({pct}%)</span>
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : (

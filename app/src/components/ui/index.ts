@@ -54,13 +54,10 @@ export { TableSkeletonRows } from "./table-skeleton";
 
 // Composite and visual components ported from packages/ui and apps/ppdb
 export * from "./auth-card";
-export * from "./auth-recovery";
-export * from "./auth-recovery-form";
 export * from "./avatar-editor";
 export * from "./doc-sheet";
 export { default as VerseStrip } from "./VerseStrip";
 export * from "./shape-divider";
-export * from "./globe";
 
 // Dashboard shell & navigation exports for @repo/ui parity
 export * from "../dashboard/types";
@@ -71,5 +68,5 @@ export * from "../dashboard/dashboard-header";
 export * from "../dashboard/dashboard-shell";
 export * from "../dashboard/semantic-search/semantic-search";
 export * from "../dashboard/semantic-search/semantic-engine";
-export * from "@/hooks/useBrand";
+export * from "@/lib/brand";
 export * from "@/lib/company-profile-url";

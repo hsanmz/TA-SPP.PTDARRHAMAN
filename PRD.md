@@ -44,7 +44,7 @@ Sistem ini membagi hak akses pengguna ke dalam 2 peran (*role*) utama yang diver
 ### 4.1. Modul 1: Master Data Management (`/settings`)
 - **REQ-MD-01 (Master Tahun Ajaran):** Admin dapat membuat, memperbarui, dan menonaktifkan tahun ajaran (contoh: `2025/2026`). Sistem menerapkan mekanisme *Tutup Buku* (jika `is_active = False`, transaksi baru untuk tahun tersebut tidak dapat diproses).
 - **REQ-MD-02 (Master Kategori Tagihan):** Admin dapat menambah kategori tagihan dinamis (`code`, `name`, `default_amount`) untuk digunakan pada pembuatan tagihan Non-SPP.
-- **REQ-MD-03 (Profil Sekolah):** Sistem menyediakan penyimpanan *key-value* (`SchoolSetting`) untuk menyimpan identitas sekolah (Nama Sekolah, Alamat, Logo URL, Kontak) yang tercetak otomatis di kop kuitansi dan laporan.
+- **REQ-MD-03 (Profil Sekolah):** Sistem menyimpan identitas sekolah pada tabel `school_settings` bertipe kolom (Nama Sekolah, Alamat, Kontak, Tagline, Rekening, QRIS) yang tercetak otomatis di kop kuitansi dan laporan. Logo dan favicon bukan data dinamis: keduanya static asset di `app/public/` dan tidak dapat diubah dari dashboard.
 - **REQ-MD-04 (Rekening Bank):** Admin dapat mengelola daftar rekening bank resmi sekolah (`BankAccount`) yang akan ditampilkan di portal wali saat memilih metode transfer manual.
 
 ### 4.2. Modul 2: Administrasi Siswa & Orang Tua (`/students`, `/users`)

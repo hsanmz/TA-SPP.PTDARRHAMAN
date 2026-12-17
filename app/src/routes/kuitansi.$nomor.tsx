@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Check, Copy, HandCoins, MessageCircle, Printer, Share2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, HandCoins, MessageCircle, Printer } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { getReceipt, getSchoolProfile } from "@/lib/api/payments";
+import { paymentChannelReceiptLabel } from "@/lib/payment-channel";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -13,9 +14,9 @@ import OfficialReceiptCard, { type ReceiptData } from "@/components/shared/Offic
 export const Route = createFileRoute("/kuitansi/$nomor")({
   head: ({ params }) => ({
     meta: [
-      { title: `Kuitansi ${params.nomor} — SPP Digital` },
+      { title: `Kuitansi ${params.nomor} — PayPTD` },
       { name: "description", content: "Kuitansi pembayaran resmi yang bisa dibuka dan dibagikan." },
-      { property: "og:title", content: `Kuitansi ${params.nomor} — SPP Digital` },
+      { property: "og:title", content: `Kuitansi ${params.nomor} — PayPTD` },
       { property: "og:description", content: "Kuitansi pembayaran resmi sekolah." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -32,10 +33,17 @@ type Receipt = {
   infaq_amount: number;
   method: string;
   created_at: Date;
+  confirmed_at?: Date | null;
   note: string | null;
   student_name?: string | null;
   student_nis?: string | null;
+  student_class?: string | null;
   invoice_title?: string | null;
+  invoice_type?: string | null;
+  invoice_amount?: number | null;
+  invoice_paid_amount?: number | null;
+  invoice_status?: string | null;
+  confirmed_by_name?: string | null;
 };
 
 type SchoolIdentity = {
@@ -90,8 +98,23 @@ function Kuitansi() {
     );
   }
 
-  const total = (r.amount ?? 0) + (r.infaq_amount ?? 0);
+  const baseAmount = r.amount ?? 0;
+  const infaqAmount = r.infaq_amount ?? 0;
+  const total = baseAmount + infaqAmount;
+  const remainingAfter =
+    r.invoice_amount != null && r.invoice_paid_amount != null
+      ? Math.max(0, r.invoice_amount - r.invoice_paid_amount)
+      : null;
+  const isLunas = r.invoice_status === "paid" || remainingAfter === 0 || r.invoice_status == null;
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      window.history.back();
+      return;
+    }
+    void navigate({ to: "/pembayaran" });
+  };
 
   const handleCopyLink = async () => {
     if (!shareUrl) return;
@@ -113,43 +136,62 @@ function Kuitansi() {
         `Santri: ${r.student_name ?? "-"}\n` +
         `Keperluan: ${r.invoice_title ?? "-"}\n` +
         `Nominal: Rp ${total.toLocaleString("id-ID")}\n` +
-        `Metode: ${r.method === "qris" ? "QRIS" : "KASIR / OFFLINE"}\n` +
-        `Status: *LUNAS*\n\n` +
+        `Metode: ${paymentChannelReceiptLabel(r.method)}\n` +
+        `Status: *${isLunas ? "LUNAS" : "TERVERIFIKASI (CICILAN)"}*\n\n` +
         `Buka kuitansi digital resmi di tautan berikut:\n${shareUrl}`,
     );
     window.open(`https://api.whatsapp.com/send?text=${text}`, "_blank");
   };
 
+  const effectiveDate = r.confirmed_at ?? r.created_at;
   const receiptData: ReceiptData = {
     receipt_no: r.receipt_number,
     applicant_name: r.student_name || "Santri",
     registration_number: r.student_nis ? `NIS ${r.student_nis}` : undefined,
-    registration_path: r.invoice_title || undefined,
+    student_class: r.student_class ?? null,
+    payment_type: r.invoice_type ?? undefined,
+    payment_type_label: r.invoice_title || "Pembayaran Tagihan PayPTD",
     amount: total,
+    base_amount: baseAmount,
+    infaq_amount: infaqAmount,
     payment_method: r.method,
-    payment_date: r.created_at ? new Date(r.created_at).toISOString() : null,
-    payment_type_label: r.invoice_title || "Kuitansi Pembayaran SPP Digital",
-    status: "paid",
-    is_paid: true,
+    payment_date: effectiveDate ? new Date(effectiveDate).toISOString() : null,
+    status: isLunas ? "paid" : "partial",
+    is_paid: isLunas,
+    note: r.note,
+    confirmed_by_name: r.confirmed_by_name ?? null,
+    school: sekolah,
+    financial_snapshot:
+      remainingAfter != null
+        ? {
+            total_obligation: r.invoice_amount,
+            total_paid_after: r.invoice_paid_amount,
+            remaining_after: remainingAfter,
+            is_lunas: isLunas,
+          }
+        : undefined,
   };
 
   return (
-    <div className="min-h-dvh bg-ivory relative py-8 px-4 sm:px-6">
-      {/* Background decorations ala project-ppdb */}
-      <div className="pointer-events-none absolute inset-0 bg-pattern-dots opacity-[0.25]" />
-      <div className="pointer-events-none absolute top-10 right-10 w-72 h-72 rounded-full bg-emerald-primary/5 blur-3xl" />
-      <div className="pointer-events-none absolute bottom-10 left-10 w-96 h-96 rounded-full bg-gold-accent/5 blur-3xl" />
+    <div className="relative min-h-dvh bg-ivory px-4 py-8 sm:px-6 print:min-h-0 print:bg-white print:p-0">
+      {/* Paksa ukuran kertas cetak halaman kuitansi ini menjadi ISO A5 Landscape (210mm x 148mm) */}
+      <style>{`@media print { @page { size: A5 landscape; margin: 0; } }`}</style>
 
-      <div className="relative z-10 max-w-4xl mx-auto space-y-6 animate-fade-in">
-        {/* Top Action Bar ala project-ppdb AdminReceiptPage */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+      {/* Dekorasi latar halaman layar (disembunyikan saat cetak) */}
+      <div className="pointer-events-none absolute inset-0 bg-pattern-dots opacity-[0.25] print:hidden" />
+      <div className="pointer-events-none absolute top-10 right-10 h-72 w-72 rounded-full bg-emerald-primary/5 blur-3xl print:hidden" />
+      <div className="pointer-events-none absolute bottom-10 left-10 h-96 w-96 rounded-full bg-gold-accent/5 blur-3xl print:hidden" />
+
+      <div className="relative z-10 mx-auto max-w-[210mm] space-y-5 animate-fade-in print:m-0 print:max-w-none print:space-y-0">
+        {/* Action Bar */}
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center print:hidden">
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => void navigate({ to: "/pembayaran" })}
-            className="gap-2 text-muted-foreground hover:text-foreground w-fit rounded-full cursor-pointer"
+            onClick={handleBack}
+            className="w-fit cursor-pointer gap-2 rounded-full text-muted-foreground hover:text-foreground"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="h-4 w-4" />
             <span>Kembali</span>
           </Button>
 
@@ -158,17 +200,17 @@ function Kuitansi() {
               size="sm"
               variant="outline"
               onClick={() => window.print()}
-              className="h-9 px-3.5 text-xs rounded-full gap-1.5 cursor-pointer shadow-xs"
+              className="h-9 cursor-pointer gap-1.5 rounded-full px-3.5 text-xs shadow-xs"
             >
               <Printer className="h-3.5 w-3.5" />
-              <span>Cetak Slip</span>
+              <span>Cetak A5</span>
             </Button>
 
             <Button
               size="sm"
               variant="outline"
               onClick={handleWhatsApp}
-              className="h-9 px-3.5 text-xs rounded-full gap-1.5 text-emerald-700 border-emerald-300 hover:bg-emerald-50 cursor-pointer shadow-xs"
+              className="h-9 cursor-pointer gap-1.5 rounded-full border-emerald-300 px-3.5 text-xs text-emerald-700 shadow-xs hover:bg-emerald-50"
             >
               <MessageCircle className="h-3.5 w-3.5" />
               <span>WhatsApp</span>
@@ -178,7 +220,7 @@ function Kuitansi() {
               size="sm"
               variant="outline"
               onClick={handleCopyLink}
-              className="h-9 px-3.5 text-xs rounded-full gap-1.5 cursor-pointer shadow-xs"
+              className="h-9 cursor-pointer gap-1.5 rounded-full px-3.5 text-xs shadow-xs"
             >
               {copied ? (
                 <Check className="h-3.5 w-3.5 text-emerald-600" />
@@ -190,10 +232,8 @@ function Kuitansi() {
           </div>
         </div>
 
-        {/* Official Receipt Card */}
-        <div className="w-full max-w-2xl mx-auto">
-          <OfficialReceiptCard receipt={receiptData} />
-        </div>
+        {/* Dokumen Kuitansi Resmi A5 */}
+        <OfficialReceiptCard receipt={receiptData} />
       </div>
     </div>
   );

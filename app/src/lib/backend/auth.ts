@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { getRequest } from "@tanstack/react-start/server";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, ne } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { sessions, userRoles, users, type AppRole } from "../../../drizzle/schema";
 import { randomToken, sha256Hex } from "./crypto";
@@ -37,6 +37,24 @@ export async function createSession(userId: string): Promise<string> {
 
 export async function destroySession(token: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.token_hash, await sha256Hex(token)));
+}
+
+/**
+ * Cabut semua sesi milik user kecuali sesi yang sedang dipakai. Dipanggil setelah
+ * kata sandi berubah agar perangkat lain yang masih login otomatis ter-logout.
+ */
+export async function destroyOtherSessions(
+  userId: string,
+  keepToken: string | null,
+): Promise<void> {
+  if (!keepToken) {
+    await db.delete(sessions).where(eq(sessions.user_id, userId));
+    return;
+  }
+  const keepHash = await sha256Hex(keepToken);
+  await db
+    .delete(sessions)
+    .where(and(eq(sessions.user_id, userId), ne(sessions.token_hash, keepHash)));
 }
 
 export async function resolveSession(token: string | null): Promise<AuthUser | null> {

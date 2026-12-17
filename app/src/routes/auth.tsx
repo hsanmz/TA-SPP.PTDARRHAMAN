@@ -1,21 +1,19 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ShieldCheck } from "lucide-react";
-import { login } from "@/lib/auth-functions";
+import { login, requestPasswordReset } from "@/lib/auth-functions";
 import { getToken, setToken } from "@/lib/session";
 import { AuthCard } from "@/components/ui/auth-card";
-import { useBrand } from "@/hooks/useBrand";
-import { API_BASE } from "@/api/client";
+import { BRAND_ASSETS } from "@/lib/brand";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Masuk - Sistem PTDARRAHMAN" },
+      { title: "Masuk - PayPTD" },
       {
         name: "description",
         content: "Masuk untuk mengakses sistem informasi dan administrasi.",
       },
-      { property: "og:title", content: "Masuk - Sistem PTDARRAHMAN" },
+      { property: "og:title", content: "Masuk - PayPTD" },
       {
         property: "og:description",
         content: "Masuk untuk mengakses sistem informasi dan administrasi.",
@@ -32,8 +30,8 @@ export default function LoginPage() {
   const [success, setSuccess] = useState(false);
   const [successName, setSuccessName] = useState("");
 
-  // Logo dinamis via useBrand (GET /companyprofile/settings/logo + live SSE).
-  const { logoUrl } = useBrand(API_BASE);
+  // Logo statis dari public/logo.png (lihat lib/brand.ts).
+  const { logoUrl } = BRAND_ASSETS;
 
   useEffect(() => {
     if (getToken()) {
@@ -73,19 +71,17 @@ export default function LoginPage() {
 
       <AuthCard
         title="Selamat Datang"
-        subtitle="Sistem PTDARRAHMAN"
-        logoUrl={logoUrl || undefined}
+        subtitle="payptd"
+        logoUrl={logoUrl}
         loading={loading}
         success={success}
         error={error}
         successName={successName}
         onSubmit={handleLogin}
+        onResetPassword={(username, contact) =>
+          requestPasswordReset({ data: { username, contact } })
+        }
         submitText="Masuk"
-        forgotText="Lupa username/password?"
-        recoveryMode="staff"
-        recoveryApiBase={API_BASE}
-        badgeText="Akses Terbatas"
-        badgeIcon={<ShieldCheck className="w-3.5 h-3.5 text-[#D4A853]" />}
       />
     </div>
   );

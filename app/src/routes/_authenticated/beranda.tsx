@@ -24,8 +24,7 @@ import {
   generateSppInvoices,
   parentDashboard,
 } from "@/lib/api/dashboard";
-import { listAuditLogs } from "@/lib/api/audit";
-import { getSchoolProfile, submitPayment } from "@/lib/api/payments";
+import { submitPayment } from "@/lib/api/payments";
 import { fileToDataUrl } from "@/lib/proof";
 import { useAuth } from "@/lib/useAuth";
 import { rupiah, tanggal, BULAN } from "@/lib/format";
@@ -50,7 +49,6 @@ import {
   AttentionCard,
   DonutCard,
   BreakdownCard,
-  ActivityLogsCard,
   GrowthChartCard,
   PaymentStatusBadge,
   type AttentionItem,
@@ -62,12 +60,12 @@ export const Route = createFileRoute("/_authenticated/beranda")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Beranda — SPP Digital" },
+      { title: "Beranda — PayPTD" },
       {
         name: "description",
         content: "Ringkasan tagihan, penerimaan, dan pengeluaran sekolah dalam satu layar.",
       },
-      { property: "og:title", content: "Beranda — SPP Digital" },
+      { property: "og:title", content: "Beranda — PayPTD" },
       {
         property: "og:description",
         content: "Ringkasan tagihan, penerimaan, dan pengeluaran sekolah.",
@@ -97,9 +95,15 @@ type DashboardSummary = {
   students: number;
   outstanding: number;
   masuk: number;
+  cash: number;
+  transfer: number;
+  payment_gateway: number;
   qris: number;
   offline: number;
   infaq: number;
+  infaqCash: number;
+  infaqTransfer: number;
+  infaqGateway: number;
   keluar: number;
   pending?: number;
 };
@@ -113,13 +117,19 @@ function Beranda() {
   const [generating, setGenerating] = useState(false);
   const [payInvoice, setPayInvoice] = useState<Invoice | null>(null);
   const [selectedStudentId, setSelectedStudentId] = useState<string>("all");
+  const [periodMode, setPeriodMode] = useState<"semester" | "all">("semester");
 
   const admin = useQuery({
-    queryKey: ["beranda-admin", semester.key, user?.id],
+    queryKey: ["beranda-admin", periodMode, semester.key, user?.id],
     enabled: isAdmin,
     queryFn: async () => {
       const [summary, trend] = await Promise.all([
-        dashboardSummary({ data: { from: semester.from, to: semester.to } }),
+        dashboardSummary({
+          data:
+            periodMode === "all"
+              ? { all: true }
+              : { from: semester.from, to: semester.to, all: false },
+        }),
         monthlyTrend({ data: { months: 6 } }),
       ]);
       return {
@@ -127,12 +137,6 @@ function Beranda() {
         trend,
       };
     },
-  });
-
-  const audit = useQuery({
-    queryKey: ["recent-audit-beranda", user?.id],
-    enabled: isAdmin,
-    queryFn: () => listAuditLogs({ data: { page: 1, pageSize: 5 } }),
   });
 
   const parent = useQuery({
@@ -212,18 +216,18 @@ function Beranda() {
 
   const donutItems: DonutItem[] = [
     {
-      label: "QRIS Online",
-      value: admin.data?.summary.qris ?? 0,
-      color: "#10B981",
+      label: "Tunai",
+      value: admin.data?.summary.cash ?? 0,
+      color: "#1A6B47",
     },
     {
-      label: "Kasir / Tunai",
-      value: admin.data?.summary.offline ?? 0,
+      label: "Transfer",
+      value: admin.data?.summary.transfer ?? 0,
       color: "#3B82F6",
     },
     {
-      label: "Infaq Santri",
-      value: admin.data?.summary.infaq ?? 0,
+      label: "Payment Gateway",
+      value: admin.data?.summary.payment_gateway ?? 0,
       color: "#D4A853",
     },
   ];
@@ -232,8 +236,14 @@ function Beranda() {
     {
       id: "masuk",
       label: "Penerimaan Kas Masuk",
-      sub: "QRIS + Kasir + Infaq",
+      sub: "Tunai + Transfer + Payment Gateway",
       total: masuk,
+    },
+    {
+      id: "infaq",
+      label: "Termasuk Infaq Santri",
+      sub: "Akumulasi infaq seluruh kanal",
+      total: admin.data?.summary.infaq ?? 0,
     },
     {
       id: "keluar",
@@ -248,14 +258,6 @@ function Beranda() {
       total: Math.max(0, saldo),
     },
   ];
-
-  const recentLogs = (audit.data?.rows ?? []).map((r) => ({
-    id: String(r.id),
-    action: r.action,
-    entity_type: r.entity_type || "system",
-    user_username: r.full_name || r.username || "Admin",
-    created_at: String(r.created_at),
-  }));
 
   return (
     <AppShell
@@ -273,20 +275,49 @@ function Beranda() {
               docKey="spp-beranda"
               loading={admin.isPending}
               action={
-                <Button
-                  onClick={generateSpp}
-                  disabled={generating}
-                  className="h-10 rounded-full bg-primary hover:bg-emerald-dark px-4 text-xs sm:text-sm font-semibold gap-1.5 shadow-sm text-white"
-                >
-                  <CalendarSync className="h-4 w-4" />
-                  <span>Buat Tagihan SPP</span>
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setPeriodMode("semester")}
+                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                        periodMode === "semester"
+                          ? "bg-white text-emerald-800 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      Semester Ini
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPeriodMode("all")}
+                      className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                        periodMode === "all"
+                          ? "bg-white text-emerald-800 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      Keseluruhan
+                    </button>
+                  </div>
+                  <Button
+                    onClick={generateSpp}
+                    disabled={generating}
+                    className="h-10 rounded-full bg-primary hover:bg-emerald-dark px-4 text-xs sm:text-sm font-semibold gap-1.5 shadow-sm text-white"
+                  >
+                    <CalendarSync className="h-4 w-4" />
+                    <span>Buat Tagihan SPP</span>
+                  </Button>
+                </div>
               }
               blocks={[
                 {
                   icon: CalendarDays,
-                  label: "Semester Aktif",
-                  value: `Semester ${semester.label}`,
+                  label: "Cakupan Data",
+                  value:
+                    periodMode === "all"
+                      ? "Keseluruhan (Semua Periode)"
+                      : `Semester ${semester.label}`,
                   active: true,
                 },
                 {
@@ -316,9 +347,11 @@ function Beranda() {
                 to="/siswa"
               />
               <StatCard
-                label="Kas Masuk (Semester Ini)"
+                label={
+                  periodMode === "all" ? "Kas Masuk (Keseluruhan)" : "Kas Masuk (Semester Ini)"
+                }
                 value={rupiah(masuk)}
-                sub={`Aplikasi (QRIS) ${rupiah(admin.data?.summary.qris)}`}
+                sub={`Tunai ${rupiah(admin.data?.summary.cash)} · Transfer ${rupiah(admin.data?.summary.transfer)} · Gateway ${rupiah(admin.data?.summary.payment_gateway)}`}
                 icon={Wallet}
                 chip="bg-emerald-500"
                 iconText="text-white"
@@ -369,27 +402,25 @@ function Beranda() {
               </div>
             </div>
 
-            {/* 4. Distribution Cards: Donut, Breakdown, Activity Log */}
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {/* 4. Distribution Cards: Donut & Breakdown */}
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <DonutCard
-                title="Komposisi Kas Masuk"
-                description="Distribusi pembayaran berdasarkan metode"
+                title="Komposisi Kas Masuk per Kanal"
+                description="Distribusi penerimaan Tunai, Transfer Rekening, dan Payment Gateway"
                 icon={CreditCard}
                 items={donutItems}
+                formatValue={rupiah}
+                centerValue={`${donutItems.filter((d) => d.value > 0).length} kanal`}
+                centerLabel="aktif"
                 emptyText="Belum ada data penerimaan kas."
               />
               <BreakdownCard
                 title="Arus Kas Keuangan"
-                description="Perbandingan penerimaan, pengeluaran, dan piutang"
+                description="Perbandingan penerimaan, infaq, pengeluaran, dan saldo"
                 icon={Scale}
                 rows={breakdownRows}
                 total={masuk + keluar + (admin.data?.summary.outstanding ?? 0)}
-              />
-              <ActivityLogsCard
-                logs={recentLogs}
-                loading={audit.isPending}
-                manageLink="/pengguna"
-                manageLabel="Kelola Log & Pengguna"
+                formatValue={rupiah}
               />
             </div>
           </>
@@ -638,7 +669,7 @@ function PayModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [method, setMethod] = useState<"qris" | "offline">("qris");
+  const [method, setMethod] = useState<"payment_gateway" | "transfer">("payment_gateway");
   const [amount, setAmount] = useState<string>(
     String(invoice.allow_installment ? 50000 : invoice.amount - invoice.paid_amount),
   );
@@ -646,11 +677,6 @@ function PayModal({
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [notes, setNotes] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
-
-  const profile = useQuery({
-    queryKey: ["school-profile-pay"],
-    queryFn: () => getSchoolProfile(),
-  });
 
   const sisa = invoice.amount - invoice.paid_amount;
   const numAmount = Number(amount) || 0;
@@ -670,8 +696,8 @@ function PayModal({
       toast.error(`Tagihan ini tidak memperbolehkan cicilan. Harus bayar penuh ${rupiah(sisa)}`);
       return;
     }
-    if (method === "offline" && !proofFile) {
-      toast.error("Wajib mengunggah bukti transfer / pembayaran");
+    if (method === "transfer" && !proofFile) {
+      toast.error("Wajib mengunggah bukti transfer bank");
       return;
     }
 
@@ -692,8 +718,8 @@ function PayModal({
         },
       });
       toast.success(
-        method === "qris"
-          ? "Pembayaran berhasil diproses"
+        method === "payment_gateway"
+          ? "Pembayaran Payment Gateway diajukan, menunggu verifikasi"
           : "Bukti transfer berhasil diajukan, menunggu konfirmasi admin",
       );
       onSuccess();
@@ -714,54 +740,34 @@ function PayModal({
     >
       <div className="space-y-4">
         <div>
-          <Label className="text-xs">Metode Pembayaran</Label>
-          <div className="mt-1 grid grid-cols-2 gap-2">
+          <Label className="text-xs">Kanal Pembayaran</Label>
+          <div className="mt-1 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => setMethod("qris")}
-              className={`rounded-xl border p-3 text-left transition-all ${
-                method === "qris"
+              onClick={() => setMethod("payment_gateway")}
+              className={`rounded-xl border p-3 text-center transition-all cursor-pointer ${
+                method === "payment_gateway"
                   ? "border-emerald-primary bg-emerald-light/40 ring-2 ring-emerald-primary/20"
                   : "border-slate-200 hover:bg-slate-50"
               }`}
             >
-              <p className="font-heading text-sm font-bold text-slate-900">QRIS Instan</p>
-              <p className="text-[11px] text-slate-500">Konfirmasi otomatis</p>
+              <p className="font-heading text-sm font-bold text-slate-900">Payment Gateway</p>
             </button>
             <button
               type="button"
-              onClick={() => setMethod("offline")}
-              className={`rounded-xl border p-3 text-left transition-all ${
-                method === "offline"
+              onClick={() => setMethod("transfer")}
+              className={`rounded-xl border p-3 text-center transition-all cursor-pointer ${
+                method === "transfer"
                   ? "border-emerald-primary bg-emerald-light/40 ring-2 ring-emerald-primary/20"
                   : "border-slate-200 hover:bg-slate-50"
               }`}
             >
-              <p className="font-heading text-sm font-bold text-slate-900">Transfer Bank</p>
-              <p className="text-[11px] text-slate-500">Manual / unggah bukti</p>
+              <p className="font-heading text-sm font-bold text-slate-900">Transfer</p>
             </button>
           </div>
         </div>
 
-        {method === "offline" && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-            <Label className="text-xs font-semibold text-slate-700">Rekening Tujuan Sekolah</Label>
-            {profile.data?.bank_account_number ? (
-              <div className="mt-1 text-xs text-slate-800">
-                <span className="font-bold">{profile.data.bank_name || "Bank"}</span> —{" "}
-                <span className="font-mono font-semibold">{profile.data.bank_account_number}</span>{" "}
-                a.n.{" "}
-                <span className="font-semibold">{profile.data.bank_account_name || "Sekolah"}</span>
-              </div>
-            ) : (
-              <p className="mt-1 text-xs text-amber-600">
-                Hubungi tata usaha sekolah untuk konfirmasi rekening transfer.
-              </p>
-            )}
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label className="text-xs">
               Nominal Bayar (Rp){" "}
@@ -791,15 +797,11 @@ function PayModal({
           </div>
         </div>
 
-        {method === "qris" ? (
+        {method === "payment_gateway" ? (
           <div className="rounded-2xl border border-emerald-primary/20 bg-emerald-light/30 p-4 text-center">
             <p className="text-xs text-slate-600">Total yang harus dibayar:</p>
             <p className="font-mono text-2xl font-bold text-emerald-primary">
               {rupiah(grandTotal)}
-            </p>
-            <p className="mt-2 text-[11px] text-slate-500">
-              Setelah menekan Bayar, sistem simulasi QRIS akan memvalidasi pembayaran Anda secara
-              instan.
             </p>
           </div>
         ) : (

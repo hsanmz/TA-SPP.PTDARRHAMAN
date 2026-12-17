@@ -60,16 +60,7 @@ export const SEMANTIC_ONTOLOGY: Record<string, string[]> = {
     "superadmin",
     "ganti sandi",
   ],
-  pengaturan: [
-    "setting",
-    "konfigurasi",
-    "rekening",
-    "bank",
-    "qris",
-    "tahun ajaran",
-    "profil",
-    "sekolah",
-  ],
+  pengaturan: ["setting", "konfigurasi", "tarif spp", "kategori tagihan", "profil", "sekolah"],
 };
 
 // ── Tag Semantik Khusus untuk Rute SPP Pesantren ─────────────────────────────
@@ -152,19 +143,6 @@ export const ROUTE_SEMANTIC_TAGS: Record<
     ],
     desc: "Verifikasi bukti pembayaran masuk, pencatatan manual, dan kuitansi",
   },
-  "/event": {
-    category: "Navigasi",
-    keywords: [
-      "event",
-      "kegiatan",
-      "rihlah",
-      "studi banding",
-      "biaya event",
-      "cicilan event",
-      "kegiatan santri",
-    ],
-    desc: "Kelola kegiatan pesantren, biaya terprogram, dan skema cicilan event",
-  },
   "/pengeluaran": {
     category: "Navigasi",
     keywords: [
@@ -199,13 +177,11 @@ export const ROUTE_SEMANTIC_TAGS: Record<
       "pengaturan",
       "setting",
       "tarif spp",
-      "rekening bank",
-      "qris",
-      "tahun ajaran",
-      "profil pesantren",
+      "kategori tagihan",
+      "profil sekolah",
       "identitas",
     ],
-    desc: "Konfigurasi tarif SPP per kelas/angkatan, rekening tujuan, dan profil madrasah",
+    desc: "Konfigurasi profil sekolah, tarif SPP bulanan, dan kategori tagihan non-SPP",
   },
   "/pengguna": {
     category: "Navigasi",

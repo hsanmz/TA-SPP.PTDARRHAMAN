@@ -1,11 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  Archive,
   Download,
-  Edit,
   FileSpreadsheet,
   GraduationCap,
   Plus,
@@ -14,7 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { listStudents, saveStudent, archiveStudent, importStudents } from "@/lib/api/students";
+import { listStudents, saveStudent, importStudents } from "@/lib/api/students";
 import { useAuth } from "@/lib/useAuth";
 import { downloadStudentTemplate, exportStudents, parseStudentFile } from "@/lib/excel";
 import { Button } from "@/components/ui/button";
@@ -39,26 +37,40 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Modal } from "@/components/ui/modal";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import PageHeaderCard from "@/components/shared/PageHeaderCard";
 import ToolbarCard from "@/components/shared/ToolbarCard";
 import PaginationControls from "@/components/shared/PaginationControls";
+import {
+  MAX_NAME,
+  PHONE_MAX_INPUT,
+  isValidPhone,
+  onlyDigits,
+  onlyPhoneChars,
+} from "@/lib/validation";
 
 export const Route = createFileRoute("/_authenticated/siswa")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Data Siswa — SPP Digital" },
+      { title: "Data Siswa — PayPTD" },
       { name: "description", content: "Kelola data siswa, impor dan ekspor lewat Excel." },
-      { property: "og:title", content: "Data Siswa — SPP Digital" },
+      { property: "og:title", content: "Data Siswa — PayPTD" },
       { property: "og:description", content: "Kelola data siswa, impor dan ekspor lewat Excel." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: Siswa,
+  component: SiswaRouteShell,
 });
+
+function SiswaRouteShell() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (pathname !== "/siswa" && pathname !== "/siswa/") {
+    return <Outlet />;
+  }
+  return <Siswa />;
+}
 
 type Student = {
   id: string;
@@ -86,13 +98,12 @@ const empty = {
 const PAGE_SIZE = 15;
 
 function Siswa() {
+  const navigate = useNavigate();
   const { role, isAdmin, user } = useAuth();
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
-  const [editId, setEditId] = useState<string | null>(null);
-  const [archiveId, setArchiveId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [form, setForm] = useState({ ...empty });
 
@@ -110,10 +121,9 @@ function Siswa() {
     mutationFn: () =>
       saveStudent({
         data: {
-          id: editId ?? undefined,
           nis: form.nis.trim(),
           full_name: form.full_name.trim(),
-          gender: form.gender || null,
+          gender: form.gender === "L" || form.gender === "P" ? form.gender : null,
           class_name: form.class_name || null,
           grade_level: form.grade_level ? Number(form.grade_level) : null,
           cohort: form.cohort || null,
@@ -122,20 +132,9 @@ function Siswa() {
         },
       }),
     onSuccess: () => {
-      toast.success(editId ? "Data siswa diperbarui" : "Siswa ditambahkan");
+      toast.success("Siswa ditambahkan");
       setOpen(false);
-      setEditId(null);
       setForm({ ...empty });
-      void qc.invalidateQueries({ queryKey: ["students"] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const archive = useMutation({
-    mutationFn: (id: string) => archiveStudent({ data: { id } }),
-    onSuccess: () => {
-      toast.success("Siswa diarsipkan (nonaktif)");
-      setArchiveId(null);
       void qc.invalidateQueries({ queryKey: ["students"] });
       void qc.invalidateQueries({ queryKey: ["students-min"] });
     },
@@ -149,7 +148,11 @@ function Siswa() {
         toast.error("Tidak ada data yang terbaca dari file");
         return;
       }
-      await importStudents({ data: rows });
+      const normalizedRows = rows.map((r) => ({
+        ...r,
+        gender: (r.gender === "L" || r.gender === "P" ? r.gender : null) as "L" | "P" | null,
+      }));
+      await importStudents({ data: normalizedRows });
       toast.success(`${rows.length} baris siswa diimpor`);
       void qc.invalidateQueries({ queryKey: ["students"] });
     } catch (e) {
@@ -163,19 +166,8 @@ function Siswa() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const shown = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const openEdit = (s: Student) => {
-    setEditId(s.id);
-    setForm({
-      nis: s.nis,
-      full_name: s.full_name,
-      gender: s.gender ?? "",
-      class_name: s.class_name ?? "",
-      grade_level: s.grade_level ? String(s.grade_level) : "",
-      cohort: s.cohort ?? "",
-      status: s.status,
-      guardian_phone: s.guardian_phone ?? "",
-    });
-    setOpen(true);
+  const openDetail = (id: string) => {
+    void navigate({ to: "/siswa/$studentId", params: { studentId: id } });
   };
 
   if (role && !isAdmin) {
@@ -204,7 +196,6 @@ function Siswa() {
           action={
             <Button
               onClick={() => {
-                setEditId(null);
                 setForm({ ...empty });
                 setOpen(true);
               }}
@@ -318,7 +309,6 @@ function Siswa() {
                   search
                     ? undefined
                     : () => {
-                        setEditId(null);
                         setForm({ ...empty });
                         setOpen(true);
                       }
@@ -327,12 +317,12 @@ function Siswa() {
             </div>
           ) : (
             <>
-              {/* Desktop Table View */}
-              <div className="hidden md:block overflow-x-auto">
+              {/* Desktop Table View — Tanpa scroll horizontal & tanpa kolom aksi */}
+              <div className="hidden md:block">
                 <Table>
                   <TableHeader className="bg-emerald-primary/5 border-b border-slate-100 [&_tr]:border-slate-200">
                     <TableRow className="hover:bg-transparent">
-                      <TableHead className="h-11 text-[11px] font-bold uppercase tracking-wider text-slate-500 w-[280px]">
+                      <TableHead className="h-11 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         Siswa
                       </TableHead>
                       <TableHead className="h-11 text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -350,32 +340,26 @@ function Siswa() {
                       <TableHead className="h-11 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         Status
                       </TableHead>
-                      <TableHead className="h-11 text-[11px] font-bold uppercase tracking-wider text-slate-500 text-right">
-                        Aksi
-                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="divide-y divide-slate-100">
                     {shown.map((s) => (
                       <TableRow
                         key={s.id}
+                        onClick={() => openDetail(s.id)}
                         className="hover:bg-slate-50/80 cursor-pointer transition-colors group"
                       >
                         <TableCell className="py-3 px-4">
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-9 w-9 text-xs">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <Avatar className="h-9 w-9 text-xs shrink-0">
                               <AvatarFallback className="bg-emerald-primary/10 font-bold text-emerald-primary">
                                 {s.full_name?.[0]?.toUpperCase() ?? "S"}
                               </AvatarFallback>
                             </Avatar>
                             <div className="min-w-0">
-                              <Link
-                                to="/siswa/$studentId"
-                                params={{ studentId: s.id }}
-                                className="truncate block font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors"
-                              >
+                              <div className="truncate font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors">
                                 {s.full_name}
-                              </Link>
+                              </div>
                               <div className="text-[11px] text-slate-400">
                                 {s.gender === "L"
                                   ? "Laki-laki"
@@ -386,7 +370,7 @@ function Siswa() {
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="py-3 px-4">
+                        <TableCell className="py-3 px-4 whitespace-nowrap">
                           <span className="font-mono text-xs font-semibold text-slate-700">
                             {s.nis}
                           </span>
@@ -397,13 +381,13 @@ function Siswa() {
                             {s.grade_level ? ` (Tk. ${s.grade_level})` : ""}
                           </span>
                         </TableCell>
-                        <TableCell className="py-3 px-4">
+                        <TableCell className="py-3 px-4 whitespace-nowrap">
                           <span className="text-xs text-slate-600">{s.cohort || "—"}</span>
                         </TableCell>
-                        <TableCell className="py-3 px-4">
+                        <TableCell className="py-3 px-4 whitespace-nowrap">
                           <span className="text-xs text-slate-600">{s.guardian_phone || "—"}</span>
                         </TableCell>
-                        <TableCell className="py-3 px-4">
+                        <TableCell className="py-3 px-4 whitespace-nowrap">
                           {s.status === "active" ? (
                             <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200">
                               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
@@ -421,97 +405,58 @@ function Siswa() {
                             </span>
                           )}
                         </TableCell>
-                        <TableCell className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-8 gap-1 px-2.5 text-xs text-slate-600 hover:text-emerald-primary rounded-lg"
-                              onClick={() => openEdit(s)}
-                            >
-                              <Edit className="h-3.5 w-3.5" />
-                              Edit
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-8 gap-1 border-rose-200 px-2.5 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700 rounded-lg"
-                              onClick={() => setArchiveId(s.id)}
-                            >
-                              <Archive className="h-3.5 w-3.5" />
-                              Arsip
-                            </Button>
-                          </div>
-                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
               </div>
 
-              {/* Mobile Card View */}
+              {/* Mobile Card View — Tap kartu untuk detail/profil siswa */}
               <div className="divide-y divide-slate-100 md:hidden">
                 {shown.map((s) => (
-                  <div key={s.id} className="p-4 space-y-2.5">
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => openDetail(s.id)}
+                    className="w-full text-left p-4 space-y-2.5 hover:bg-slate-50 transition-colors"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar className="h-9 w-9 text-xs">
+                        <Avatar className="h-9 w-9 text-xs shrink-0">
                           <AvatarFallback className="bg-emerald-primary/10 font-bold text-emerald-primary">
                             {s.full_name?.[0]?.toUpperCase() ?? "S"}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
-                          <Link
-                            to="/siswa/$studentId"
-                            params={{ studentId: s.id }}
-                            className="truncate block font-semibold text-slate-900"
-                          >
+                          <div className="truncate font-semibold text-slate-900">
                             {s.full_name}
-                          </Link>
+                          </div>
                           <p className="text-xs font-mono text-slate-500">NIS {s.nis}</p>
                         </div>
                       </div>
                       {s.status === "active" ? (
-                        <Badge variant="success">Aktif</Badge>
+                        <Badge variant="success" className="shrink-0">Aktif</Badge>
                       ) : s.status === "graduated" ? (
-                        <Badge variant="secondary">Lulus</Badge>
+                        <Badge variant="secondary" className="shrink-0">Alumni</Badge>
                       ) : (
-                        <Badge variant="destructive">Nonaktif</Badge>
+                        <Badge variant="destructive" className="shrink-0">Nonaktif</Badge>
                       )}
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl">
-                      <div>
+                      <div className="min-w-0">
                         <span className="text-slate-400 block text-[10px]">Kelas</span>
-                        <span className="font-medium text-slate-800">{s.class_name || "—"}</span>
+                        <span className="font-medium text-slate-800 truncate block">
+                          {s.class_name || "—"}
+                        </span>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <span className="text-slate-400 block text-[10px]">Wali</span>
-                        <span className="font-medium text-slate-800">
+                        <span className="font-medium text-slate-800 truncate block">
                           {s.guardian_phone || "—"}
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 pt-1">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="flex-1 text-xs"
-                        onClick={() => openEdit(s)}
-                      >
-                        <Edit className="mr-1 h-3.5 w-3.5" />
-                        Edit
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="flex-1 text-xs text-rose-600 border-rose-200 hover:bg-rose-50"
-                        onClick={() => setArchiveId(s.id)}
-                      >
-                        <Archive className="mr-1 h-3.5 w-3.5" />
-                        Arsip
-                      </Button>
-                    </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </>
@@ -526,11 +471,11 @@ function Siswa() {
         </Card>
       </div>
 
-      {/* Modal Tambah / Edit Siswa */}
+      {/* Modal Tambah Siswa Baru */}
       <Modal
         isOpen={open}
         onClose={() => setOpen(false)}
-        title={editId ? "Ubah Siswa" : "Tambah Siswa Baru"}
+        title="Tambah Siswa Baru"
         description="Lengkapi informasi biodata dan kelas siswa sekolah."
         size="lg"
         footer={
@@ -538,35 +483,141 @@ function Siswa() {
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={save.isPending}>
               Batal
             </Button>
-            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            <Button
+              onClick={() => save.mutate()}
+              disabled={
+                save.isPending ||
+                form.nis.trim().length < 3 ||
+                form.full_name.trim().length < 1 ||
+                (Boolean(form.grade_level) &&
+                  (Number(form.grade_level) < 1 || Number(form.grade_level) > 12)) ||
+                (Boolean(form.cohort) && !/^\d{4}$/.test(form.cohort)) ||
+                (Boolean(form.guardian_phone.trim()) && !isValidPhone(form.guardian_phone))
+              }
+            >
               {save.isPending ? "Menyimpan..." : "Simpan Data"}
             </Button>
           </>
         }
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          {(
-            [
-              ["nis", "NIS / Nomor Induk Siswa"],
-              ["full_name", "Nama Lengkap"],
-              ["gender", "Jenis Kelamin (L/P)"],
-              ["class_name", "Kelas (contoh: 7A, 10-IPA)"],
-              ["grade_level", "Tingkat (contoh: 7, 8, 9, 10)"],
-              ["cohort", "Tahun Angkatan (contoh: 2024)"],
-              ["guardian_phone", "Nomor WhatsApp Wali"],
-            ] as const
-          ).map(([key, label]) => (
-            <div key={key} className="space-y-1.5">
-              <Label htmlFor={key} className="text-xs">
-                {label}
-              </Label>
-              <Input
-                id={key}
-                value={form[key]}
-                onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-              />
-            </div>
-          ))}
+          <div className="space-y-1.5">
+            <Label htmlFor="nis" className="text-xs">
+              NIS / Nomor Induk Siswa *
+            </Label>
+            <Input
+              id="nis"
+              inputMode="numeric"
+              maxLength={20}
+              placeholder="Contoh: 2024001"
+              value={form.nis}
+              onChange={(e) => setForm({ ...form, nis: onlyDigits(e.target.value, 20) })}
+            />
+            {form.nis && form.nis.length < 3 && (
+              <p className="text-[11px] text-rose-danger">NIS minimal 3 digit.</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="full_name" className="text-xs">
+              Nama Lengkap *
+            </Label>
+            <Input
+              id="full_name"
+              maxLength={MAX_NAME}
+              placeholder="Nama lengkap siswa"
+              value={form.full_name}
+              onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="gender" className="text-xs">
+              Jenis Kelamin
+            </Label>
+            <Select
+              value={form.gender || "none"}
+              onValueChange={(v) => setForm({ ...form, gender: v === "none" ? "" : v })}
+            >
+              <SelectTrigger id="gender">
+                <SelectValue placeholder="Pilih jenis kelamin" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Belum dipilih</SelectItem>
+                <SelectItem value="L">Laki-laki (L)</SelectItem>
+                <SelectItem value="P">Perempuan (P)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="class_name" className="text-xs">
+              Kelas (contoh: 7A, 10-IPA)
+            </Label>
+            <Input
+              id="class_name"
+              maxLength={50}
+              placeholder="7A"
+              value={form.class_name}
+              onChange={(e) => setForm({ ...form, class_name: e.target.value })}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="grade_level" className="text-xs">
+              Tingkat (1–12)
+            </Label>
+            <Input
+              id="grade_level"
+              inputMode="numeric"
+              maxLength={2}
+              placeholder="7"
+              value={form.grade_level}
+              onChange={(e) => setForm({ ...form, grade_level: onlyDigits(e.target.value, 2) })}
+            />
+            {form.grade_level &&
+              (Number(form.grade_level) < 1 || Number(form.grade_level) > 12) && (
+                <p className="text-[11px] text-rose-danger">Tingkat harus antara 1 sampai 12.</p>
+              )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cohort" className="text-xs">
+              Tahun Angkatan (4 digit)
+            </Label>
+            <Input
+              id="cohort"
+              inputMode="numeric"
+              maxLength={4}
+              placeholder="2024"
+              value={form.cohort}
+              onChange={(e) => setForm({ ...form, cohort: onlyDigits(e.target.value, 4) })}
+            />
+            {form.cohort && !/^\d{4}$/.test(form.cohort) && (
+              <p className="text-[11px] text-rose-danger">Tahun angkatan harus 4 digit.</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="guardian_phone" className="text-xs">
+              Nomor WhatsApp Wali (opsional)
+            </Label>
+            <Input
+              id="guardian_phone"
+              type="tel"
+              inputMode="tel"
+              maxLength={PHONE_MAX_INPUT}
+              placeholder="081234567890"
+              value={form.guardian_phone}
+              onChange={(e) => setForm({ ...form, guardian_phone: onlyPhoneChars(e.target.value) })}
+            />
+            {form.guardian_phone.trim() && !isValidPhone(form.guardian_phone) && (
+              <p className="text-[11px] text-rose-danger">
+                Nomor WhatsApp harus 10–15 digit, contoh: 081234567890.
+              </p>
+            )}
+          </div>
+
           <div className="space-y-1.5">
             <Label htmlFor="status" className="text-xs">
               Status Siswa
@@ -584,18 +635,6 @@ function Siswa() {
           </div>
         </div>
       </Modal>
-
-      {/* Dialog Konfirmasi Arsipkan */}
-      <ConfirmDialog
-        isOpen={archiveId !== null}
-        onClose={() => setArchiveId(null)}
-        onConfirm={() => archiveId && archive.mutate(archiveId)}
-        title="Arsipkan data siswa ini?"
-        message="Siswa akan dinonaktifkan dari daftar aktif sekolah. Seluruh riwayat tagihan dan kuitansi tetap tersimpan untuk kebutuhan laporan."
-        confirmLabel="Arsipkan Siswa"
-        variant="destructive"
-        loading={archive.isPending}
-      />
     </AppShell>
   );
 }

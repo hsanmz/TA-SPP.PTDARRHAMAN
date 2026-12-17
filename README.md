@@ -28,13 +28,14 @@
 ## 🚀 Fitur Utama Berdasarkan PRD-V1
 
 1. **Role Pengguna:**
-   - **Admin Keuangan:** Manajemen murid, penetapan tarif SPP bulanan, verifikasi bukti pembayaran (approve/reject dengan alasan), pencatatan transaksi manual (tunai langsung), manajemen pengeluaran operasional, dan cetak laporan/kuitansi.
-   - **Murid / Wali Santri:** Monitoring status tagihan, pembayaran SPP fleksibel (rentang bulan 1–12), pembayaran tagihan non-SPP, upload bukti transfer, riwayat transaksi, dan akses e-kuitansi.
-2. **Kuitansi Fleksibel & Digital:**
-   - Format slip e-receipt kompak (*shareable* ke WhatsApp wali murid & hemat kertas/cetak kasir) dilengkapi QR Code verifikasi HMAC dan tanda tangan digital.
+   - **Admin Keuangan:** Manajemen murid, penetapan tarif SPP bulanan, verifikasi bukti pembayaran (approve/reject dengan alasan), pencatatan transaksi manual (**Tunai** atau **Transfer Rekening**), manajemen pengeluaran operasional, pemulihan data arsip, dan cetak laporan/kuitansi.
+   - **Murid / Wali Santri:** Monitoring status tagihan, pembayaran SPP fleksibel (rentang bulan 1–12), pembayaran tagihan non-SPP, pilihan kanal **Payment Gateway (QRIS)** atau **Transfer Bank (Rekening)** dengan upload bukti transfer, riwayat transaksi, dan akses e-kuitansi.
+2. **Kuitansi Resmi A5 & Digital:**
+   - Format **ISO A5 Landscape (`210mm × 148mm`)** ala kuitansi resmi Indonesia (*Sudah terima dari*, *Terbilang*, *Untuk pembayaran*, kotak *Jumlah*, pengesahan bagian keuangan) dengan **watermark logo pesantren**, QR Code verifikasi publik, dan siap dibagikan ke WhatsApp wali murid.
 3. **Laporan & Rekapitulasi Keuangan:**
-   - Rekap matriks SPP 12-bulan per murid.
-   - Laporan arus kas (Penerimaan vs Pengeluaran Operasional) dalam format ISO A4 Landscape dan ekspor Excel/PDF.
+   - Filter periode fleksibel: **Keseluruhan (Semua Periode)** maupun **Per Semester**.
+   - Pemisahan saldo & jumlah transaksi secara eksplisit per kanal dana: **Tunai (Kasir)**, **Transfer (Rekening)**, dan **Payment Gateway**, lengkap dengan rincian pokok tagihan dan **dana Infaq pada masing-masing kanal**.
+   - Rekap sumber penerimaan (SPP, Non-SPP, Event per kegiatan, Infaq) serta laporan arus kas (Penerimaan vs Pengeluaran Operasional) dan ekspor Excel/cetak PDF.
 
 ---
 
@@ -42,16 +43,19 @@
 
 Aplikasi telah mengadopsi 100% visual identity dan design tokens resmi dari **Project PPDB** (`apps/ppdb` dan `packages/ui`):
 
-- **Login Page (`/auth`)**: Layout kartu tunggal terpusat (*single centered card*) identik 100% dengan `apps/companyprofile` dan `apps/superadmin` dari Project PPDB. Dilengkapi latar kanvas warna gading (*Ivory* `#F7F5F0`), lapisan gradasi diagonal halus, pola titik geometris islami (`.bg-pattern-dots`), dua bola ambient blur (emerald di kanan atas, emas di kiri bawah), serta `AuthCard` ramping (`max-w-[22rem]`) ber-badge resmi *Akses Terbatas*, input berikon (`User`, `Lock`, toggle `Eye`/`EyeOff`), submit spinner, dan animasi geser ke formulir pemulihan akun `AuthRecoveryForm`.
+- **Login Page (`/auth`)**: Layout kartu tunggal terpusat (*single centered card*) dengan latar kanvas warna gading (*Ivory* `#F7F5F0`), lapisan gradasi diagonal halus, pola titik geometris islami (`.bg-pattern-dots`), dua bola ambient blur (emerald di kanan atas, emas di kiri bawah), serta `AuthCard` ramping (`max-w-[22rem]`) dengan logo statis, input berikon (`User`, `Lock`, toggle `Eye`/`EyeOff`), dan submit spinner. Tidak ada badge *Akses Terbatas* maupun tautan pemulihan mandiri di kartu login.
 - **Halaman Profil Terpadu (`/profil`)**: Struktur dua kolom (`lg:grid-cols-[320px_1fr]`) dengan bar navigasi atas berikon kembali, panel kiri `AvatarEditor` (unggah lokal WebP/URL eksternal, inisial fallback, status badge aktif, metadata akun), serta panel kanan `SectionCard` untuk Informasi Profile dan Ganti Password.
 - **Integrasi Ganti Password**: Pengelolaan kata sandi kini terpusat di dalam halaman Profil (`/profil`). Modal dialog terpisah dan tombol gembok di header telah dihapus untuk alur navigasi yang bersih dan satu pintu.
 - **Pembersihan Total Jejak Lovable**: Seluruh artefak identitas, komentar template, berkas rencana `.lovable/`, dan modul error reporting lovable telah dibersihkan secara tuntas. Dependensi runtime/build tetap utuh untuk menjaga stabilitas produksi.
 - **Komponen Dashboard & Chrome Layout (`@repo/ui` & `apps/ppdb`)**: Chrome dashboard (Sidebar kaca dengan icon `LayoutDashboard` berlabel *"Dashboard"*, Header Sidebar dengan BrandMark & logo resmi/monogram Arab `"ار"` dan glowing dot, Top Header minimalis tanpa duplikasi judul breadcrumb di desktop sesuai `apps/ppdb` dilengkapi semantic search `Ctrl+K`, dan Profile Dropdown menu bergradien emerald) diselaraskan 100% identik dengan standar Project PPDB.
 - **Halaman Dashboard Utama (`/beranda`)**: Mengadopsi arsitektur `AdminDashboardPage.tsx` di `apps/ppdb`, menggunakan `PageHeaderCard` berblok metrik dinamis (Semester Aktif, Status Kas Operasional dengan animated pulse, dan Santri Terdaftar), deretan 4 kartu metrik `StatCard`, Bento Grid 2:1 (`GrowthChartCard` & `AttentionCard`), serta baris distribusi 3 kolom (`DonutCard`, `BreakdownCard`, `ActivityLogsCard`).
+- **Aset Brand Statis**: Logo (`logo.png`, wordmark 1280×490) untuk kartu login, mark sidebar (`brand-mark.png`, 512×512), set favicon (`favicon.ico` 16/32/48, `favicon-16x16.png`, `favicon-32x32.png`, `favicon-48x48.png`, `apple-touch-icon.png`), `icon-192.png`/`icon-512.png`, dan `site.webmanifest` disajikan dari `app/public/` serta dirujuk dari `head()` di `app/src/routes/__root.tsx`. Pemetaan aset ada di `app/src/lib/brand.ts` (`BRAND_ASSETS`); project ini tidak memakai endpoint branding dinamis `/companyprofile/*`, upload logo/favicon, atau pengaturan aset brand di database.
 - **Halaman Operasional Bergaya PPDB**:
-  - **Kuitansi Resmi (`/kuitansi/$nomor`)**: Memakai `OfficialReceiptCard` berheader gradien zamrud pekat (`#032617`), watermark perisai `ShieldCheck`, QR code verifikasi langsung, serta toolbar aksi (Cetak Slip, WhatsApp, Salin Link).
+  - **Kuitansi Resmi (`/kuitansi/$nomor`)**: Memakai `OfficialReceiptCard` berformat kertas **ISO A5 Landscape (`210mm × 148mm`)** layaknya kuitansi resmi Indonesia lengkap dengan kop lembaga, watermark logo pesantren (`/brand-mark.png`), baris *terbilang*, kotak nominal, pengesahan bagian keuangan, QR code verifikasi langsung, serta toolbar aksi (Kembali, Cetak A5, WhatsApp, Salin Link).
   - **Manajemen Tagihan (`/tagihan`)**: Tata letak tabel terpadu ala `DataPendaftarPage`, metrik `PageHeaderCard`, filter jenis & status, `ToolbarCard`, dan progres bar cicilan.
-  - **Monitoring Pembayaran (`/pembayaran`)**: Tata letak transaksi ala `PembayaranFormulirPage`, `PageHeaderCard` verifikasi kas, tabel bukti transfer, modal pratinjau bukti bayar, konfirmasi, tolak, dan batalkan.
+  - **Monitoring Pembayaran (`/pembayaran`)**: Tata letak transaksi ala `PembayaranFormulirPage`, `PageHeaderCard` verifikasi kas akurat lintas halaman, filter status & kanal dana (`Tunai`, `Transfer (Rekening)`, `Payment Gateway`), input pembayaran manual dengan pemilih kanal dana eksplisit, serta tombol aksi langsung di tabel desktop & kartu mobile.
+  - **Laporan Keuangan (`/laporan`)**: Filter `Keseluruhan` dan `Per Semester`, 3 kartu posisi kas per kanal (`Tunai`, `Transfer Rekening`, `Payment Gateway`), tabel rekapitulasi kanal lengkap (transaksi, pokok, infaq, total, porsi), kartu rincian **Infaq per kanal**, komposisi sumber dana, event, pengeluaran operasional, serta ekspor Excel & cetak PDF.
+  - **Arsip Data Read-Only (`/arsip`)**: Peninjauan arsip tagihan & siswa melalui modal detail *read-only* langsung di halaman Arsip (tanpa melompat keluar ke halaman aktif) dilengkapi tombol **Pulihkan** (*restore*) ke daftar aktif.
   - **Data Wali Murid (`/orang-tua`) & Pengeluaran (`/pengeluaran`)**: Tabel modern dengan header `bg-emerald-primary/5`, pill badge status berindikator dot, dan modal tambah/kelola cepat.
   - **Event & Kegiatan Santri (`/event`)**: Grid kartu berdesain gelombang PPDB dengan progress bar pelunasan, target dana, dan peserta terdaftar.
 

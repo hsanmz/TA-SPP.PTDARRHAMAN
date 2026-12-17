@@ -27,14 +27,21 @@ import { Badge } from "@/components/ui/badge";
 import { SectionCard } from "@/components/ui/section-card";
 import { AvatarEditor } from "@/components/ui/avatar-editor";
 import { cn } from "@/lib/utils";
+import {
+  MAX_EMAIL,
+  MAX_NAME,
+  PHONE_MAX_INPUT,
+  isValidPhone,
+  onlyPhoneChars,
+} from "@/lib/validation";
 
 export const Route = createFileRoute("/_authenticated/profil")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Profile — Sistem PTDARRAHMAN" },
+      { title: "Profile — PayPTD" },
       { name: "description", content: "Kelola informasi dan keamanan akun Anda." },
-      { property: "og:title", content: "Profile — Sistem PTDARRAHMAN" },
+      { property: "og:title", content: "Profile — PayPTD" },
       { property: "og:description", content: "Kelola informasi dan keamanan akun Anda." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -112,8 +119,13 @@ function ProfilePage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (form.new_password && form.new_password.length < 6) {
-      toast.error("Password baru minimal 6 karakter.");
+    if (form.new_password && form.new_password.length < 8) {
+      toast.error("Password baru minimal 8 karakter.");
+      return;
+    }
+
+    if (form.phone.trim() && !isValidPhone(form.phone)) {
+      toast.error("Nomor WhatsApp harus 10–15 digit, contoh: 081234567890.");
       return;
     }
 
@@ -131,7 +143,7 @@ function ProfilePage() {
     } = {};
 
     if (form.full_name !== user?.full_name) payload.full_name = form.full_name;
-    if (isSuper && form.email !== user?.email) payload.email = form.email;
+    if (isSuper && form.email !== (user?.email ?? "")) payload.email = form.email;
     if (form.phone !== (user?.phone || "")) payload.phone = form.phone;
     if (form.new_password) {
       if (!form.old_password) {
@@ -277,6 +289,7 @@ function ProfilePage() {
                     <FieldLabel icon={UserRound}>Full Name</FieldLabel>
                     <Input
                       value={form.full_name}
+                      maxLength={MAX_NAME}
                       onChange={(e) => handleChange("full_name", e.target.value)}
                       placeholder="Nama lengkap"
                       required
@@ -289,6 +302,7 @@ function ProfilePage() {
                     <FieldLabel icon={Mail}>Email</FieldLabel>
                     <Input
                       type="email"
+                      maxLength={MAX_EMAIL}
                       value={form.email}
                       onChange={(e) => handleChange("email", e.target.value)}
                       placeholder="email@example.com"
@@ -312,9 +326,11 @@ function ProfilePage() {
                     <FieldLabel icon={Phone}>Nomor WhatsApp</FieldLabel>
                     <Input
                       type="tel"
+                      inputMode="tel"
+                      maxLength={PHONE_MAX_INPUT}
                       value={form.phone}
-                      onChange={(e) => handleChange("phone", e.target.value)}
-                      placeholder="08123456789"
+                      onChange={(e) => handleChange("phone", onlyPhoneChars(e.target.value))}
+                      placeholder="081234567890"
                     />
                     <p className="text-[11px] text-muted-foreground">
                       Nomor aktif untuk notifikasi tagihan dan kuitansi.
@@ -326,7 +342,7 @@ function ProfilePage() {
 
             <SectionCard
               title="Ganti Password"
-              description="Gunakan minimal 6 karakter. Kosongkan jika tidak ingin mengubah password."
+              description="Gunakan minimal 8 karakter. Kosongkan jika tidak ingin mengubah password."
               icon={KeyRound}
               accent="bg-gold-accent"
             >

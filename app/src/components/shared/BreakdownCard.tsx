@@ -17,6 +17,7 @@ interface BreakdownCardProps {
   total?: number;
   emptyText?: string;
   className?: string;
+  formatValue?: (value: number) => string;
 }
 
 /**
@@ -31,10 +32,12 @@ export default function BreakdownCard({
   total: totalProp,
   emptyText = "Belum ada data rincian.",
   className,
+  formatValue,
 }: BreakdownCardProps) {
   const sumTotal = rows.reduce((s, r) => s + r.total, 0);
   const total = totalProp !== undefined ? totalProp : sumTotal;
   const sorted = [...rows].sort((a, b) => b.total - a.total);
+  const displayValue = (v: number) => (formatValue ? formatValue(v) : String(v));
 
   return (
     <Card
@@ -63,9 +66,11 @@ export default function BreakdownCard({
                         <span className="ml-1.5 text-xs font-normal text-slate-400">{r.sub}</span>
                       )}
                     </span>
-                    <span className="shrink-0 text-sm">
-                      <span className="font-semibold text-slate-900">{r.total}</span>
-                      <span className="ml-1 text-[11px] text-slate-400">{pct}%</span>
+                    <span className="shrink-0 text-sm tabular-nums">
+                      <span className="font-mono font-semibold text-slate-900">
+                        {displayValue(r.total)}
+                      </span>
+                      <span className="ml-1.5 text-[11px] text-slate-400">{pct}%</span>
                     </span>
                   </div>
                   <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">

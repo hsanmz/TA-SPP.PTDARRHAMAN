@@ -1,13 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
 import { parents, sessions, userRoles, users } from "../../drizzle/schema";
 import {
   createSession,
+  destroyOtherSessions,
   destroySession,
   getTokenFromRequest,
-  requireAdmin,
   requireAuth,
   requireSuperadmin,
   resolveSession,
@@ -15,30 +15,31 @@ import {
   type AuthUser,
 } from "@/lib/backend/auth";
 import { hashPassword, verifyPassword } from "@/lib/backend/crypto";
-import { logAudit } from "@/lib/backend/audit";
+import {
+  deliverCredentials,
+  generateTempPassword,
+  type DeliveryResult,
+} from "@/lib/backend/delivery";
+import {
+  nameSchema,
+  optionalEmailSchema,
+  optionalPhoneSchema,
+  usernameSchema,
+} from "@/lib/backend/validation-schema";
+import { MAX_EMAIL, isValidPhone, normalizePhone, USERNAME_MAX } from "@/lib/validation";
 import type { AppRole } from "../../drizzle/schema";
 
 export type { AuthUser } from "@/lib/backend/auth";
 
-const USERNAME_RE = /^[a-z0-9][a-z0-9._]{2,29}$/;
-export const toAuthEmail = (username: string) => `${username.toLowerCase()}@local.app`;
-
-const usernameSchema = z
-  .string()
-  .min(3)
-  .max(30)
-  .regex(USERNAME_RE, "Username 3-30 karakter: huruf kecil, angka, titik (.), underscore (_)");
-
-const userPayload = z.object({
-  username: usernameSchema,
-  full_name: z.string().min(1).max(100),
-  password: z.string().min(6).max(72),
-});
-
-export interface SessionResult {
-  user: AuthUser;
-  token: string;
+export interface CredentialResponse {
+  ok: true;
+  username: string;
+  delivery: DeliveryResult;
+  /** Hanya diisi jika pengiriman otomatis gagal, agar admin bisa meneruskan manual. */
+  tempPassword?: string;
 }
+
+export const toAuthEmail = (username: string) => `${username.toLowerCase()}@local.app`;
 
 async function usernameTaken(username: string): Promise<boolean> {
   const row = await db
@@ -47,10 +48,6 @@ async function usernameTaken(username: string): Promise<boolean> {
     .where(eq(users.username, username))
     .get();
   return Boolean(row);
-}
-
-async function assignRoles(userId: string, roles: AppRole[]): Promise<void> {
-  await db.insert(userRoles).values(roles.map((role) => ({ user_id: userId, role })));
 }
 
 async function linkParentAccount(userId: string, username: string): Promise<void> {
@@ -64,17 +61,18 @@ async function linkParentAccount(userId: string, username: string): Promise<void
   }
 }
 
-async function existingStaffCount(): Promise<number> {
-  const rows = await db
-    .select({ id: userRoles.id })
-    .from(userRoles)
-    .where(inArray(userRoles.role, ["admin", "superadmin"]))
-    .all();
-  return rows.length;
+export interface SessionResult {
+  user: AuthUser;
+  token: string;
 }
 
 export const login = createServerFn({ method: "POST" })
-  .validator(z.object({ username: z.string().min(1), password: z.string().min(1) }))
+  .validator(
+    z.object({
+      username: z.string().trim().min(1, "Username wajib diisi.").max(USERNAME_MAX),
+      password: z.string().min(1, "Kata sandi wajib diisi.").max(72),
+    }),
+  )
   .handler(async ({ data }): Promise<SessionResult> => {
     const username = data.username
       .trim()
@@ -95,35 +93,7 @@ export const login = createServerFn({ method: "POST" })
     const roles = roleRows.map((r) => r.role as AppRole);
     await db.update(users).set({ last_login_at: new Date() }).where(eq(users.id, user.id));
     const token = await createSession(user.id);
-    void logAudit(user.id, "login");
     return { user: toAuthUser(user, roles), token };
-  });
-
-export const signUpParent = createServerFn({ method: "POST" })
-  .validator(userPayload)
-  .handler(async ({ data }): Promise<SessionResult> => {
-    const username = data.username.toLowerCase();
-    if (await usernameTaken(username)) throw new Error("Username sudah dipakai.");
-    const isFirstStaff = (await existingStaffCount()) === 0;
-    const inserted = await db
-      .insert(users)
-      .values({
-        username,
-        full_name: data.full_name,
-        password_hash: await hashPassword(data.password),
-        email: toAuthEmail(username),
-      })
-      .returning();
-    const newUser = inserted[0];
-    if (!newUser) throw new Error("Gagal membuat akun.");
-    const userId = newUser.id;
-    await assignRoles(userId, isFirstStaff ? ["superadmin"] : ["parent"]);
-    await linkParentAccount(userId, username);
-    const token = await createSession(userId);
-    void logAudit(userId, "signup", "user", userId, {
-      role: isFirstStaff ? "superadmin" : "parent",
-    });
-    return { user: toAuthUser(newUser, isFirstStaff ? ["superadmin"] : ["parent"]), token };
   });
 
 export const me = createServerFn({ method: "GET" }).handler(async (): Promise<AuthUser | null> => {
@@ -133,55 +103,57 @@ export const me = createServerFn({ method: "GET" }).handler(async (): Promise<Au
 export const logout = createServerFn({ method: "POST" }).handler(async () => {
   const token = getTokenFromRequest();
   if (token) {
-    const user = await resolveSession(token);
-    if (user) void logAudit(user.id, "logout");
     await destroySession(token);
   }
   return { ok: true };
 });
 
-export const changePassword = createServerFn({ method: "POST" })
-  .validator(
-    z.object({ current_password: z.string().min(1), new_password: z.string().min(6).max(72) }),
-  )
-  .handler(async ({ data }) => {
-    const user = await requireAuth();
-    const row = await db.select().from(users).where(eq(users.id, user.id)).get();
-    if (!row) throw new Error("Akun tidak ditemukan.");
-    const ok = await verifyPassword(data.current_password, row.password_hash);
-    if (!ok) throw new Error("Kata sandi saat ini salah.");
-    if (data.new_password === data.current_password)
-      throw new Error("Kata sandi baru harus berbeda dari yang lama.");
-    await db
-      .update(users)
-      .set({ password_hash: await hashPassword(data.new_password), updated_at: new Date() })
-      .where(eq(users.id, user.id));
-    await db.delete(sessions).where(eq(sessions.user_id, user.id));
-    void logAudit(user.id, "change_password");
-    return { ok: true };
-  });
-
 export const createAdminUser = createServerFn({ method: "POST" })
-  .validator(userPayload)
-  .handler(async ({ data }) => {
-    const user = await requireSuperadmin();
+  .validator(
+    z.object({
+      username: usernameSchema,
+      full_name: nameSchema,
+      phone: optionalPhoneSchema,
+      email: optionalEmailSchema,
+    }),
+  )
+  .handler(async ({ data }): Promise<CredentialResponse> => {
+    await requireSuperadmin();
     const username = data.username.toLowerCase();
     if (await usernameTaken(username)) throw new Error("Username sudah dipakai.");
+
+    const password = generateTempPassword();
     const inserted = await db
       .insert(users)
       .values({
         username,
         full_name: data.full_name,
-        password_hash: await hashPassword(data.password),
+        phone: data.phone?.trim() ? normalizePhone(data.phone) : null,
+        email: data.email?.trim() || null,
+        password_hash: await hashPassword(password),
       })
       .returning();
     const newUser = inserted[0];
     if (!newUser) throw new Error("Gagal membuat akun.");
-    const userId = newUser.id;
-    await assignRoles(userId, ["admin"]);
-    await linkParentAccount(userId, username);
-    void logAudit(user.id, "create_admin_user", "user", userId, { username });
-    return { ok: true, userId };
+
+    await db.insert(userRoles).values({ user_id: newUser.id, role: "admin" });
+    await linkParentAccount(newUser.id, username);
+
+    const delivery = await deliverCredentials({
+      fullName: newUser.full_name,
+      username,
+      password,
+      phone: newUser.phone,
+      email: newUser.email,
+      roleLabel: "Admin",
+    });
+
+    return {
+      ok: true,
+      username,
+      delivery,
+      ...(delivery.sent ? {} : { tempPassword: password }),
+    };
   });
 
 export const removeAdminUser = createServerFn({ method: "POST" })
@@ -192,22 +164,41 @@ export const removeAdminUser = createServerFn({ method: "POST" })
     await db
       .delete(userRoles)
       .where(and(eq(userRoles.user_id, data.userId), eq(userRoles.role, "admin")));
-    void logAudit(user.id, "remove_admin_role", "user", data.userId);
     return { ok: true };
   });
 
 export const resetAdminPassword = createServerFn({ method: "POST" })
-  .validator(z.object({ userId: z.string().min(1), password: z.string().min(6).max(72) }))
-  .handler(async ({ data }) => {
-    const user = await requireSuperadmin();
-    if (data.userId === user.id)
+  .validator(z.object({ userId: z.string().min(1) }))
+  .handler(async ({ data }): Promise<CredentialResponse> => {
+    const actor = await requireSuperadmin();
+    if (data.userId === actor.id)
       throw new Error("Gunakan menu ganti kata sandi di profil Anda sendiri.");
+
+    const target = await db.select().from(users).where(eq(users.id, data.userId)).get();
+    if (!target) throw new Error("Pengguna tidak ditemukan.");
+
+    const password = generateTempPassword();
     await db
       .update(users)
-      .set({ password_hash: await hashPassword(data.password), updated_at: new Date() })
-      .where(eq(users.id, data.userId));
-    void logAudit(user.id, "reset_password", "user", data.userId);
-    return { ok: true };
+      .set({ password_hash: await hashPassword(password), updated_at: new Date() })
+      .where(eq(users.id, target.id));
+    await db.delete(sessions).where(eq(sessions.user_id, target.id));
+
+    const delivery = await deliverCredentials({
+      fullName: target.full_name,
+      username: target.username,
+      password,
+      phone: target.phone,
+      email: target.email,
+      roleLabel: "Admin",
+    });
+
+    return {
+      ok: true,
+      username: target.username,
+      delivery,
+      ...(delivery.sent ? {} : { tempPassword: password }),
+    };
   });
 
 export const toggleStaffActive = createServerFn({ method: "POST" })
@@ -222,24 +213,17 @@ export const toggleStaffActive = createServerFn({ method: "POST" })
     if (!data.active) {
       await db.delete(sessions).where(eq(sessions.user_id, data.userId));
     }
-    void logAudit(
-      user.id,
-      data.active ? "activate_staff" : "deactivate_staff",
-      "user",
-      data.userId,
-      { active: data.active },
-    );
     return { ok: true, active: data.active };
   });
 
 export const updateProfile = createServerFn({ method: "POST" })
   .validator(
     z.object({
-      full_name: z.string().min(1).max(100).optional(),
-      email: z.string().email().optional(),
-      phone: z.string().optional(),
-      old_password: z.string().optional(),
-      new_password: z.string().min(6).max(72).optional(),
+      full_name: nameSchema.optional(),
+      email: optionalEmailSchema,
+      phone: optionalPhoneSchema,
+      old_password: z.string().min(1).max(72).optional(),
+      new_password: z.string().min(8, "Kata sandi baru minimal 8 karakter.").max(72).optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -252,15 +236,18 @@ export const updateProfile = createServerFn({ method: "POST" })
     if (data.full_name) {
       updates["full_name"] = data.full_name.trim();
     }
-    if (data.email) {
-      updates["email"] = data.email.trim();
+    if (data.email !== undefined) {
+      updates["email"] = data.email?.trim() || null;
     }
-    if (data.phone) {
-      updates["phone"] = data.phone.trim();
+    if (data.phone !== undefined) {
+      updates["phone"] = data.phone?.trim() ? normalizePhone(data.phone) : null;
     }
     if (data.new_password) {
       if (!data.old_password) {
         throw new Error("Password lama wajib diisi untuk mengganti password.");
+      }
+      if (data.new_password === data.old_password) {
+        throw new Error("Password baru harus berbeda dari password lama.");
       }
       const ok = await verifyPassword(data.old_password, row.password_hash);
       if (!ok) {
@@ -270,6 +257,85 @@ export const updateProfile = createServerFn({ method: "POST" })
     }
 
     await db.update(users).set(updates).where(eq(users.id, user.id));
-    void logAudit(user.id, "update_profile", "user", user.id);
+    if (data.new_password) {
+      await destroyOtherSessions(user.id, getTokenFromRequest());
+    }
     return { ok: true };
+  });
+
+function maskPhone(phone: string): string {
+  const clean = normalizePhone(phone);
+  if (clean.length <= 6) return "***";
+  return `+${clean.slice(0, 4)}****${clean.slice(-3)}`;
+}
+
+function maskEmail(email: string): string {
+  const [local, domain] = email.split("@");
+  if (!local || !domain) return "***";
+  return `${local[0] ?? "*"}***@${domain}`;
+}
+
+export const requestPasswordReset = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      username: z.string().trim().min(1, "Username wajib diisi.").max(USERNAME_MAX),
+      contact: z.string().trim().min(5, "Nomor WhatsApp atau email wajib diisi.").max(MAX_EMAIL),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const username = data.username.trim().toLowerCase();
+    const contact = data.contact.trim();
+
+    const user = await db.select().from(users).where(eq(users.username, username)).get();
+    if (!user || !user.is_active) {
+      throw new Error("Data akun tidak cocok atau tidak aktif.");
+    }
+
+    const isEmailInput = contact.includes("@");
+    const emailMatches =
+      isEmailInput && Boolean(user.email) && user.email!.toLowerCase() === contact.toLowerCase();
+    const phoneMatches =
+      !isEmailInput &&
+      isValidPhone(contact) &&
+      Boolean(user.phone) &&
+      normalizePhone(contact) === normalizePhone(user.phone!);
+
+    if (!emailMatches && !phoneMatches) {
+      throw new Error("Data akun tidak cocok atau tidak aktif.");
+    }
+
+    const tempPassword = generateTempPassword();
+    const delivery = await deliverCredentials({
+      fullName: user.full_name,
+      username: user.username,
+      password: tempPassword,
+      phone: phoneMatches ? user.phone : emailMatches ? null : user.phone,
+      email: emailMatches ? user.email : null,
+      roleLabel: "PayPTD",
+    });
+
+    if (!delivery.sent) {
+      throw new Error(
+        "Layanan pengiriman WhatsApp/Email otomatis belum aktif. Hubungi admin sekolah untuk reset kata sandi.",
+      );
+    }
+
+    await db
+      .update(users)
+      .set({ password_hash: await hashPassword(tempPassword), updated_at: new Date() })
+      .where(eq(users.id, user.id));
+    await db.delete(sessions).where(eq(sessions.user_id, user.id));
+
+    const maskedTarget =
+      delivery.channel === "email" && user.email
+        ? maskEmail(user.email)
+        : user.phone
+          ? maskPhone(user.phone)
+          : "kontak terdaftar";
+
+    return {
+      ok: true as const,
+      channel: delivery.channel,
+      maskedTarget,
+    };
   });

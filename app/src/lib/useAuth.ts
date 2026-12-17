@@ -1,3 +1,4 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { me, type AuthUser } from "@/lib/auth-functions";
 import { getToken, onSessionChange } from "@/lib/session";
@@ -5,47 +6,32 @@ import { getToken, onSessionChange } from "@/lib/session";
 export type Role = "admin" | "parent" | "superadmin" | null;
 
 export function useAuth() {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const qc = useQueryClient();
+  const [token, setTokenState] = useState<string | null>(() => getToken());
 
   useEffect(() => {
-    let active = true;
-
-    const refresh = async () => {
-      const token = getToken();
-      if (!token) {
-        if (active) {
-          setUser(null);
-          setLoading(false);
-        }
-        return;
-      }
-      try {
-        const current = await me();
-        if (active) setUser(current);
-      } catch {
-        if (active) setUser(null);
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    void refresh();
-    const unsubscribe = onSessionChange(() => {
-      setLoading(true);
-      void refresh();
+    setTokenState(getToken());
+    return onSessionChange(() => {
+      const next = getToken();
+      setTokenState(next);
+      void qc.invalidateQueries({ queryKey: ["auth-me"] });
     });
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, []);
+  }, [qc]);
+
+  const { data: user = null, isPending } = useQuery<AuthUser | null>({
+    queryKey: ["auth-me", token],
+    queryFn: () => me(),
+    enabled: Boolean(token),
+    staleTime: 5 * 60_000,
+    gcTime: 15 * 60_000,
+    retry: false,
+  });
 
   const role: Role = user?.role ?? null;
   return {
-    user,
+    user: token ? user : null,
     role,
-    loading,
+    loading: Boolean(token) && isPending,
     isAdmin: user?.isAdmin ?? false,
   };
 }

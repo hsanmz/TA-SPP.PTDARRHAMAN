@@ -21,11 +21,11 @@ export default function TabsBarCard({
 }: TabsBarCardProps) {
   return (
     <Card className="rounded-2xl border-slate-100 bg-white shadow-sm">
-      <div className="no-scrollbar overflow-x-auto px-3.5 py-3 sm:px-5 sm:py-4">
+      <div className="no-scrollbar overflow-x-auto px-3 py-2.5 sm:px-4 sm:py-3">
         <Tabs value={value} defaultValue={defaultValue} onValueChange={onValueChange}>
           <TabsList
             className={cn(
-              "inline-flex h-10 w-auto min-w-full whitespace-nowrap rounded-full bg-slate-100/80 p-1 sm:min-w-0 sm:max-w-lg",
+              "inline-flex h-11 w-full sm:w-auto items-center gap-1 whitespace-nowrap rounded-full bg-slate-100/90 p-1",
               className,
             )}
           >

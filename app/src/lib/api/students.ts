@@ -1,21 +1,38 @@
-﻿import { createServerFn } from "@tanstack/react-start";
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { createServerFn } from "@tanstack/react-start";
+import { and, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
-import { students } from "../../../drizzle/schema";
+import { invoices, payments, students } from "../../../drizzle/schema";
 import { requireAdmin } from "@/lib/backend/auth";
-import { logAudit } from "@/lib/backend/audit";
+import { nameSchema, optionalPhoneSchema } from "@/lib/backend/validation-schema";
+import { normalizePhone } from "@/lib/validation";
 
 export const studentPayload = z.object({
   id: z.string().optional(),
-  nis: z.string().min(1).max(30),
-  full_name: z.string().min(1).max(100),
-  gender: z.string().max(1).nullable().optional(),
-  class_name: z.string().max(50).nullable().optional(),
-  grade_level: z.number().int().nullable().optional(),
-  cohort: z.string().max(30).nullable().optional(),
+  nis: z
+    .string()
+    .trim()
+    .min(3, "NIS minimal 3 karakter.")
+    .max(20, "NIS maksimal 20 karakter.")
+    .regex(/^[A-Za-z0-9.-]+$/, "NIS hanya boleh berisi angka, huruf, titik, atau strip."),
+  full_name: nameSchema,
+  gender: z.enum(["L", "P"]).nullable().optional(),
+  class_name: z.string().trim().max(50).nullable().optional(),
+  grade_level: z
+    .number()
+    .int()
+    .min(1, "Tingkat minimal 1.")
+    .max(12, "Tingkat maksimal 12.")
+    .nullable()
+    .optional(),
+  cohort: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, "Tahun angkatan harus 4 digit angka.")
+    .nullable()
+    .optional(),
   status: z.enum(["active", "graduated", "inactive"]),
-  guardian_phone: z.string().max(30).nullable().optional(),
+  guardian_phone: optionalPhoneSchema,
 });
 
 export const listStudents = createServerFn({ method: "GET" }).handler(async () => {
@@ -27,6 +44,66 @@ export const listStudents = createServerFn({ method: "GET" }).handler(async () =
     .orderBy(students.full_name)
     .all();
 });
+
+export const listArchivedStudents = createServerFn({ method: "GET" }).handler(async () => {
+  await requireAdmin();
+  return db
+    .select()
+    .from(students)
+    .where(isNotNull(students.deleted_at))
+    .orderBy(desc(students.deleted_at))
+    .all();
+});
+
+export const getArchivedStudentDetail = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string().min(1) }))
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const student = await db
+      .select()
+      .from(students)
+      .where(and(eq(students.id, data.id), isNotNull(students.deleted_at)))
+      .get();
+    if (!student) throw new Error("Data arsip siswa tidak ditemukan.");
+
+    const [studentInvoices, studentPayments] = await Promise.all([
+      db
+        .select()
+        .from(invoices)
+        .where(eq(invoices.student_id, student.id))
+        .orderBy(desc(invoices.created_at))
+        .all(),
+      db
+        .select()
+        .from(payments)
+        .where(and(eq(payments.student_id, student.id), isNull(payments.deleted_at)))
+        .orderBy(desc(payments.created_at))
+        .all(),
+    ]);
+
+    return {
+      student,
+      invoices: studentInvoices,
+      payments: studentPayments,
+    };
+  });
+
+export const restoreStudent = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string().min(1) }))
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const student = await db
+      .select()
+      .from(students)
+      .where(and(eq(students.id, data.id), isNotNull(students.deleted_at)))
+      .get();
+    if (!student) throw new Error("Data arsip siswa tidak ditemukan.");
+    await db
+      .update(students)
+      .set({ deleted_at: null, deleted_by: null, status: "active" })
+      .where(eq(students.id, student.id));
+    return { ok: true };
+  });
 
 export const getStudent = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(1) }))
@@ -69,7 +146,7 @@ export const saveStudent = createServerFn({ method: "POST" })
       grade_level: data.grade_level ?? null,
       cohort: data.cohort || null,
       status: data.status,
-      guardian_phone: data.guardian_phone || null,
+      guardian_phone: data.guardian_phone ? normalizePhone(data.guardian_phone) : null,
     };
     if (data.id) {
       const exists = await db
@@ -81,19 +158,11 @@ export const saveStudent = createServerFn({ method: "POST" })
         .get();
       if (exists) throw new Error("NIS sudah dipakai siswa lain.");
       await db.update(students).set(values).where(eq(students.id, data.id));
-      void logAudit(user.id, "update_student", "student", data.id, {
-        nis: values.nis,
-        name: values.full_name,
-      });
     } else {
       const exists = await db.select().from(students).where(eq(students.nis, values.nis)).get();
       if (exists) throw new Error("NIS sudah dipakai.");
       const studentId = crypto.randomUUID();
       await db.insert(students).values({ id: studentId, ...values });
-      void logAudit(user.id, "create_student", "student", studentId, {
-        nis: values.nis,
-        name: values.full_name,
-      });
     }
     return { ok: true };
   });
@@ -102,33 +171,49 @@ export const archiveStudent = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
     const user = await requireAdmin();
+    const payRow = await db
+      .select({ n: sql<number>`count(*)` })
+      .from(payments)
+      .where(eq(payments.student_id, data.id))
+      .get();
+    if ((payRow?.n ?? 0) === 0) {
+      await db.delete(students).where(eq(students.id, data.id));
+      return { ok: true, deleted: true };
+    }
     await db
       .update(students)
-      .set({ deleted_at: new Date(), status: "inactive" })
+      .set({ deleted_at: new Date(), deleted_by: user.id, status: "inactive" })
       .where(eq(students.id, data.id));
-    void logAudit(user.id, "archive_student", "student", data.id);
-    return { ok: true };
+    return { ok: true, deleted: false };
   });
 
 export const importStudents = createServerFn({ method: "POST" })
   .validator(z.array(studentPayload))
   .handler(async ({ data }) => {
-    const user = await requireAdmin();
+    await requireAdmin();
     let imported = 0;
     for (const row of data) {
-      const against = { ...row };
+      const values = {
+        nis: row.nis.trim(),
+        full_name: row.full_name.trim(),
+        gender: row.gender || null,
+        class_name: row.class_name || null,
+        grade_level: row.grade_level ?? null,
+        cohort: row.cohort || null,
+        status: row.status,
+        guardian_phone: row.guardian_phone ? normalizePhone(row.guardian_phone) : null,
+      };
       const existing = await db
         .select({ id: students.id })
         .from(students)
-        .where(eq(students.nis, against.nis))
+        .where(eq(students.nis, values.nis))
         .get();
       if (existing) {
-        await db.update(students).set(against).where(eq(students.id, existing.id));
+        await db.update(students).set(values).where(eq(students.id, existing.id));
       } else {
-        await db.insert(students).values(against);
+        await db.insert(students).values({ id: crypto.randomUUID(), ...values });
       }
       imported += 1;
     }
-    void logAudit(user.id, "import_students", "student", null, { count: imported });
     return { imported };
   });

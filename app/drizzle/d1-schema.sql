@@ -1,15 +1,3 @@
-CREATE TABLE IF NOT EXISTS `academic_years` (
-	`id` text PRIMARY KEY NOT NULL,
-	`name` text NOT NULL,
-	`start_date` text,
-	`end_date` text,
-	`is_active` integer DEFAULT true NOT NULL,
-	`created_at` integer NOT NULL
-);
-
-CREATE UNIQUE INDEX IF NOT EXISTS `academic_years_name_unique` ON `academic_years` (`name`);
-CREATE INDEX IF NOT EXISTS `academic_years_active_idx` ON `academic_years` (`is_active`);
-
 CREATE TABLE IF NOT EXISTS `users` (
 	`id` text PRIMARY KEY NOT NULL,
 	`username` text NOT NULL,
@@ -48,32 +36,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS `sessions_token_hash_unique` ON `sessions` (`t
 CREATE INDEX IF NOT EXISTS `sessions_user_expires_idx` ON `sessions` (`user_id`,`expires_at`);
 CREATE INDEX IF NOT EXISTS `sessions_token_idx` ON `sessions` (`token_hash`);
 
-CREATE TABLE IF NOT EXISTS `audit_logs` (
-	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
-	`user_id` text,
-	`action` text NOT NULL,
-	`entity_type` text,
-	`entity_id` text,
-	`details` text,
-	`created_at` integer NOT NULL,
-	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null
-);
-
-CREATE INDEX IF NOT EXISTS `audit_logs_user_idx` ON `audit_logs` (`user_id`);
-CREATE INDEX IF NOT EXISTS `audit_logs_action_idx` ON `audit_logs` (`action`);
-CREATE INDEX IF NOT EXISTS `audit_logs_created_idx` ON `audit_logs` (`created_at`);
-
-CREATE TABLE IF NOT EXISTS `bank_accounts` (
-	`id` text PRIMARY KEY NOT NULL,
-	`bank_name` text NOT NULL,
-	`account_number` text NOT NULL,
-	`account_holder` text NOT NULL,
-	`is_active` integer DEFAULT true NOT NULL,
-	`created_at` integer NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS `bank_accounts_active_idx` ON `bank_accounts` (`is_active`);
-
 CREATE TABLE IF NOT EXISTS `bill_categories` (
 	`id` text PRIMARY KEY NOT NULL,
 	`code` text NOT NULL,
@@ -94,6 +56,7 @@ CREATE TABLE IF NOT EXISTS `events` (
 	`deadline` text,
 	`grace_months` integer DEFAULT 3 NOT NULL,
 	`allow_installment` integer DEFAULT true NOT NULL,
+	`min_installment` integer,
 	`deleted_at` integer,
 	`created_at` integer NOT NULL
 );
@@ -177,6 +140,7 @@ CREATE TABLE IF NOT EXISTS `invoices` (
 	`title` text NOT NULL,
 	`description` text,
 	`event_id` text,
+	`group_id` text,
 	`period_month` integer,
 	`period_year` integer,
 	`amount` integer NOT NULL,
@@ -185,6 +149,7 @@ CREATE TABLE IF NOT EXISTS `invoices` (
 	`due_date` text,
 	`grace_until` text,
 	`allow_installment` integer DEFAULT false NOT NULL,
+	`min_installment` integer,
 	`deleted_at` integer,
 	`deleted_by` text,
 	`created_at` integer NOT NULL,
@@ -243,10 +208,6 @@ CREATE TABLE IF NOT EXISTS `school_settings` (
 	`phone` text,
 	`email` text,
 	`tagline` text,
-	`bank_name` text,
-	`bank_account_name` text,
-	`bank_account_number` text,
-	`qris_content` text,
 	`updated_at` integer
 );
 

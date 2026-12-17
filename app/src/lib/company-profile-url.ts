@@ -8,6 +8,7 @@ export function resolveCompanyProfileUrl(configured?: string): string {
 
   if (typeof window !== "undefined") {
     const { hostname, protocol } = window.location;
+    if (hostname.includes("arrahmanic.org")) return "https://ptd.arrahmanic.org";
     if (hostname.includes("ptdarrahman.sch.id")) return "https://ptdarrahman.sch.id";
     return `${protocol}//${hostname}:3000`;
   }

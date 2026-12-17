@@ -1,12 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { db } from "@/lib/db/client";
+import { db, type Db } from "@/lib/db/client";
 import { invoices, payments } from "../../../drizzle/schema";
 
-export async function recalcInvoice(
-  invoiceId: string,
-  client: { select: any; update: any } = db,
-): Promise<void> {
+export async function recalcInvoice(invoiceId: string, client: Db = db): Promise<void> {
   const invoice = await client.select().from(invoices).where(eq(invoices.id, invoiceId)).get();
   if (!invoice) throw new Error("Tagihan tidak ditemukan.");
 
@@ -23,7 +20,10 @@ export async function recalcInvoice(
     .get();
   const paid = row?.total ?? 0;
   const status = paid <= 0 ? "unpaid" : paid >= invoice.amount ? "paid" : "partial";
-  await client.update(invoices).set({ paid_amount: paid, status }).where(eq(invoices.id, invoiceId));
+  await client
+    .update(invoices)
+    .set({ paid_amount: paid, status })
+    .where(eq(invoices.id, invoiceId));
 }
 
 export function buildReceiptNumber(): string {

@@ -13,8 +13,8 @@ import type {
 } from "./types";
 
 /**
- * Chrome dashboard yang dipakai bersama oleh 4 panel: companyprofile admin
- * (overview + dashboard), ppdb admin, dan superadmin. Ported langsung dari
+ * Chrome dashboard yang dipakai bersama oleh seluruh halaman dashboard
+ * (superadmin, admin, dan portal wali). Ported langsung dari
  * packages/ui/src/components/dashboard/dashboard-shell.tsx di project-ppdb.
  */
 export interface DashboardShellProps {
@@ -176,7 +176,7 @@ export function DashboardShell({
           apiBase={apiBase}
           showSearch={showSearch}
         />
-        <main className={cn("flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto", contentClassName)}>
+        <main className={cn("flex-1 min-w-0 p-4 md:p-6 lg:p-8 overflow-y-auto overflow-x-hidden", contentClassName)}>
           {children}
         </main>
       </div>

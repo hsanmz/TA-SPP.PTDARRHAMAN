@@ -69,7 +69,7 @@ Sistem menggunakan ORM **SQLModel** (menggabungkan Pydantic untuk validasi skema
 | `is_active` | `Boolean` | Default: `True` | Status keaktifan kategori |
 
 #### 3. `school_settings` & `bank_accounts`
-- **`school_settings`**: Key-value store (`key: String(100) UNIQUE`, `value: String`) untuk informasi profil sekolah, logo, dan parameter cetak kuitansi.
+- **`school_settings`**: Satu baris konfigurasi identitas sekolah bertipe kolom (`name`, `short_name`, `address`, `phone`, `email`, `tagline`, bank, dan `qris_content`) untuk profil sekolah dan kop kuitansi. Logo dan favicon TIDAK disimpan di database; keduanya static asset di `app/public/`.
 - **`bank_accounts`**: Menyimpan rekening bank sekolah (`bank_name`, `account_number`, `account_holder`, `is_active`) untuk instruksi transfer pembayaran manual.
 
 ### 2.2. Tabel Pengguna & Entitas Utama
@@ -141,7 +141,7 @@ Menyimpan data kegiatan sekolah. Kolom: `id (PK)`, `name`, `description`, `per_s
 ### 3.2. Master Data Settings (`/settings`, `/academic-years`, `/bill-categories`)
 - `GET|POST|PUT|DELETE /settings/academic-years`: Manajemen master tahun ajaran (dilengkapi rute alias `/api/v1/settings/academic-years`).
 - `GET|POST|PUT|DELETE /settings/bill-categories`: Manajemen master kategori tagihan (dilengkapi rute alias `/api/v1/settings/bill-categories`).
-- `GET|PUT /settings/school-profile`: Membaca dan memperbarui identitas dan logo sekolah.
+- `GET|PUT /settings/school-profile`: Membaca dan memperbarui identitas sekolah (nama, alamat, kontak, bank, QRIS). Logo dan favicon tidak termasuk karena berupa static asset.
 - `GET|POST|PUT|DELETE /settings/bank-accounts`: Manajemen rekening bank resmi sekolah.
 
 ### 3.3. Students Administration (`/students`)
