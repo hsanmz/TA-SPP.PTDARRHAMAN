@@ -173,7 +173,7 @@ function Kuitansi() {
   };
 
   return (
-    <div className="relative min-h-dvh bg-ivory px-4 py-8 sm:px-6 print:min-h-0 print:bg-white print:p-0">
+    <div className="relative min-h-dvh bg-ivory px-3 py-4 sm:px-5 sm:py-6 md:px-6 md:py-8 print:min-h-0 print:bg-white print:p-0">
       {/* Paksa ukuran kertas cetak halaman kuitansi ini menjadi ISO A5 Landscape (210mm x 148mm) */}
       <style>{`@media print { @page { size: A5 landscape; margin: 0; } }`}</style>
 
@@ -182,27 +182,27 @@ function Kuitansi() {
       <div className="pointer-events-none absolute top-10 right-10 h-72 w-72 rounded-full bg-emerald-primary/5 blur-3xl print:hidden" />
       <div className="pointer-events-none absolute bottom-10 left-10 h-96 w-96 rounded-full bg-gold-accent/5 blur-3xl print:hidden" />
 
-      <div className="relative z-10 mx-auto max-w-[210mm] space-y-5 animate-fade-in print:m-0 print:max-w-none print:space-y-0">
+      <div className="relative z-10 mx-auto max-w-[210mm] space-y-3 animate-fade-in sm:space-y-4 md:space-y-5 print:m-0 print:max-w-none print:space-y-0">
         {/* Action Bar */}
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center print:hidden">
+        <div className="flex flex-col justify-between gap-2 md:flex-row md:items-center md:gap-3 print:hidden">
           <Button
             variant="ghost"
             size="sm"
             onClick={handleBack}
-            className="w-fit cursor-pointer gap-2 rounded-full text-muted-foreground hover:text-foreground"
+            className="w-fit cursor-pointer gap-2 rounded-full px-2 text-muted-foreground hover:text-foreground md:px-3"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Kembali</span>
           </Button>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 md:flex md:flex-wrap md:items-center">
             <Button
               size="sm"
               variant="outline"
               onClick={() => window.print()}
-              className="h-9 cursor-pointer gap-1.5 rounded-full px-3.5 text-xs shadow-xs"
+              className="h-10 cursor-pointer justify-center gap-1 rounded-full px-1.5 text-[11px] shadow-xs whitespace-nowrap sm:px-3 sm:text-xs md:h-9 md:gap-1.5 md:px-3.5"
             >
-              <Printer className="h-3.5 w-3.5" />
+              <Printer className="h-3.5 w-3.5 shrink-0" />
               <span>Cetak A5</span>
             </Button>
 
@@ -210,9 +210,9 @@ function Kuitansi() {
               size="sm"
               variant="outline"
               onClick={handleWhatsApp}
-              className="h-9 cursor-pointer gap-1.5 rounded-full border-emerald-300 px-3.5 text-xs text-emerald-700 shadow-xs hover:bg-emerald-50"
+              className="h-10 cursor-pointer justify-center gap-1 rounded-full border-emerald-300 px-1.5 text-[11px] text-emerald-700 shadow-xs whitespace-nowrap hover:bg-emerald-50 sm:px-3 sm:text-xs md:h-9 md:gap-1.5 md:px-3.5"
             >
-              <MessageCircle className="h-3.5 w-3.5" />
+              <MessageCircle className="h-3.5 w-3.5 shrink-0" />
               <span>WhatsApp</span>
             </Button>
 
@@ -220,12 +220,12 @@ function Kuitansi() {
               size="sm"
               variant="outline"
               onClick={handleCopyLink}
-              className="h-9 cursor-pointer gap-1.5 rounded-full px-3.5 text-xs shadow-xs"
+              className="h-10 cursor-pointer justify-center gap-1 rounded-full px-1.5 text-[11px] shadow-xs whitespace-nowrap sm:px-3 sm:text-xs md:h-9 md:gap-1.5 md:px-3.5"
             >
               {copied ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
               ) : (
-                <Copy className="h-3.5 w-3.5" />
+                <Copy className="h-3.5 w-3.5 shrink-0" />
               )}
               <span>{copied ? "Tersalin" : "Salin Link"}</span>
             </Button>

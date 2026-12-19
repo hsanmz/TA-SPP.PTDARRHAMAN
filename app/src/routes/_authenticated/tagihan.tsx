@@ -257,10 +257,20 @@ function Tagihan() {
 
   const archive = useMutation({
     mutationFn: (id: string) => archiveInvoice({ data: { id } }),
-    onSuccess: () => {
-      toast.success("Tagihan berhasil diarsipkan");
+    onSuccess: (res) => {
+      toast.success(
+        res.deleted
+          ? "Tagihan dihapus permanen (belum ada uang masuk)"
+          : "Tagihan diarsipkan (soft delete) ke menu Arsip",
+      );
       setArchiveId(null);
       void qc.invalidateQueries({ queryKey: ["invoices"] });
+      void qc.invalidateQueries({ queryKey: ["invoices-archived"] });
+      void qc.invalidateQueries({ queryKey: ["student-invoices"] });
+      void qc.invalidateQueries({ queryKey: ["payments"] });
+      void qc.invalidateQueries({ queryKey: ["payments-voided"] });
+      void qc.invalidateQueries({ queryKey: ["beranda-admin"] });
+      void qc.invalidateQueries({ queryKey: ["laporan"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -1138,9 +1148,9 @@ function Tagihan() {
         isOpen={archiveId !== null}
         onClose={() => setArchiveId(null)}
         onConfirm={() => archiveId && archive.mutate(archiveId)}
-        title="Arsipkan Tagihan?"
-        message="Tagihan yang diarsipkan tidak akan muncul lagi di daftar aktif santri. Tagihan yang sudah memiliki transaksi pembayaran sah tidak dapat diarsipkan."
-        confirmLabel="Arsipkan"
+        title="Hapus / Arsipkan Tagihan?"
+        message="Jika belum ada uang masuk (confirmed) maupun pembayaran dibatalkan (voided), tagihan akan dihapus permanen. Jika sudah ada, tagihan akan diarsipkan (soft delete) ke menu Arsip."
+        confirmLabel="Hapus / Arsipkan"
         variant="destructive"
         loading={archive.isPending}
       />
@@ -1290,7 +1300,7 @@ function DetailDialog({
                       )}
                     </div>
 
-                    {p.receipt_number && (
+                    {p.receipt_number && p.status === "confirmed" ? (
                       <Button
                         asChild
                         variant="outline"
@@ -1302,7 +1312,11 @@ function DetailDialog({
                           <span>Kuitansi {p.receipt_number}</span>
                         </Link>
                       </Button>
-                    )}
+                    ) : p.receipt_number ? (
+                      <span className="font-mono text-[11px] text-slate-400 line-through shrink-0">
+                        {p.receipt_number}
+                      </span>
+                    ) : null}
                   </div>
                 ))}
               </div>

@@ -1,10 +1,11 @@
 ﻿import { createServerFn } from "@tanstack/react-start";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { chunkArray, db, withTransaction } from "@/lib/db/client";
 import {
   parentStudents,
   parents,
+  payments,
   sessions,
   students,
   userRoles,
@@ -32,6 +33,13 @@ export interface ParentCredentialResponse {
   username: string;
   delivery: DeliveryResult;
   tempPassword?: string;
+  saved?: {
+    full_name: string;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    student_ids: string[];
+  };
 }
 
 async function usernameTaken(username: string): Promise<boolean> {
@@ -192,7 +200,14 @@ export const createParent = createServerFn({ method: "POST" })
       parentId: created.parentId,
       username,
       delivery,
-      ...(delivery.sent ? {} : { tempPassword: password }),
+      tempPassword: password,
+      saved: {
+        full_name: created.fullName,
+        phone: phone || null,
+        email,
+        address: data.address?.trim() || null,
+        student_ids: studentIds,
+      },
     };
   });
 
@@ -316,12 +331,143 @@ export const removeParentStudentLink = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const listArchivedParents = createServerFn({ method: "GET" }).handler(async () => {
+  await requireAdmin();
+  const rows = await db
+    .select({
+      id: parents.id,
+      user_id: parents.user_id,
+      username: parents.username,
+      full_name: parents.full_name,
+      phone: parents.phone,
+      email: parents.email,
+      address: parents.address,
+      deleted_at: parents.deleted_at,
+      created_at: parents.created_at,
+    })
+    .from(parents)
+    .where(isNotNull(parents.deleted_at))
+    .orderBy(desc(parents.deleted_at))
+    .all();
+
+  if (rows.length === 0) return [];
+  const parentIds = rows.map((r) => r.id);
+  const links = (
+    await Promise.all(
+      chunkArray(parentIds, 50).map((batch) =>
+        db
+          .select({
+            parent_id: parentStudents.parent_id,
+            student_id: students.id,
+            full_name: students.full_name,
+            nis: students.nis,
+            class_name: students.class_name,
+          })
+          .from(parentStudents)
+          .innerJoin(students, eq(parentStudents.student_id, students.id))
+          .where(inArray(parentStudents.parent_id, batch))
+          .all(),
+      ),
+    )
+  ).flat();
+
+  const studentMap = new Map<
+    string,
+    Array<{ id: string; full_name: string; nis: string; class_name: string | null }>
+  >();
+  for (const l of links) {
+    const list = studentMap.get(l.parent_id) ?? [];
+    list.push({
+      id: l.student_id,
+      full_name: l.full_name,
+      nis: l.nis,
+      class_name: l.class_name,
+    });
+    studentMap.set(l.parent_id, list);
+  }
+
+  return rows.map((r) => ({
+    ...r,
+    students: studentMap.get(r.id) ?? [],
+  }));
+});
+
+export const restoreParent = createServerFn({ method: "POST" })
+  .validator(z.object({ id: z.string().min(1) }))
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const parent = await db
+      .select()
+      .from(parents)
+      .where(and(eq(parents.id, data.id), isNotNull(parents.deleted_at)))
+      .get();
+    if (!parent) throw new Error("Data arsip orang tua tidak ditemukan.");
+
+    await withTransaction(async (tx) => {
+      await tx.update(parents).set({ deleted_at: null }).where(eq(parents.id, parent.id));
+      if (parent.user_id) {
+        await tx
+          .update(users)
+          .set({ is_active: true, updated_at: new Date() })
+          .where(eq(users.id, parent.user_id));
+      }
+    });
+    return { ok: true };
+  });
+
 export const deleteParent = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
     await requireAdmin();
     const parent = await db.select().from(parents).where(eq(parents.id, data.id)).get();
     if (!parent) throw new Error("Data wali tidak ditemukan.");
+
+    // Aturan disamakan dengan siswa: jika terhubung ke santri yang sudah punya kuitansi sah (confirmed)
+    // atau transaksi dibatalkan (voided), lakukan soft delete ke Arsip.
+    const links = await db
+      .select({ student_id: parentStudents.student_id })
+      .from(parentStudents)
+      .where(eq(parentStudents.parent_id, data.id))
+      .all();
+    const studentIds = links.map((l) => l.student_id);
+
+    const payCount =
+      studentIds.length > 0
+        ? (
+            await Promise.all(
+              chunkArray(studentIds, 50).map((batch) =>
+                db
+                  .select({ n: sql<number>`count(*)` })
+                  .from(payments)
+                  .where(
+                    and(
+                      inArray(payments.student_id, batch),
+                      isNull(payments.deleted_at),
+                      or(
+                        and(eq(payments.status, "confirmed"), isNotNull(payments.receipt_number)),
+                        eq(payments.status, "voided"),
+                      ),
+                    ),
+                  )
+                  .get(),
+              ),
+            )
+          ).reduce((sum, row) => sum + (row?.n ?? 0), 0)
+        : 0;
+
+    if (payCount > 0) {
+      await withTransaction(async (tx) => {
+        await tx.update(parents).set({ deleted_at: new Date() }).where(eq(parents.id, data.id));
+        if (parent.user_id) {
+          await tx
+            .update(users)
+            .set({ is_active: false, updated_at: new Date() })
+            .where(eq(users.id, parent.user_id));
+          await tx.delete(sessions).where(eq(sessions.user_id, parent.user_id));
+        }
+      });
+      return { ok: true, deleted: false };
+    }
 
     await withTransaction(async (tx) => {
       await tx.delete(parentStudents).where(eq(parentStudents.parent_id, data.id));
@@ -332,7 +478,7 @@ export const deleteParent = createServerFn({ method: "POST" })
         await tx.delete(users).where(eq(users.id, parent.user_id));
       }
     });
-    return { ok: true };
+    return { ok: true, deleted: true };
   });
 
 export const toggleParentUserActive = createServerFn({ method: "POST" })

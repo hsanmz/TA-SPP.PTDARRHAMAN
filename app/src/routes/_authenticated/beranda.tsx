@@ -94,6 +94,7 @@ type Invoice = {
 type DashboardSummary = {
   students: number;
   outstanding: number;
+  unpaidInvoicesCount?: number;
   masuk: number;
   cash: number;
   transfer: number;
@@ -105,6 +106,7 @@ type DashboardSummary = {
   infaqTransfer: number;
   infaqGateway: number;
   keluar: number;
+  expensesCount?: number;
   pending?: number;
 };
 
@@ -193,14 +195,14 @@ function Beranda() {
     },
     {
       label: "Tagihan santri belum lunas",
-      value: (admin.data?.summary.outstanding ?? 0) > 0 ? 1 : 0,
+      value: admin.data?.summary.unpaidInvoicesCount ?? 0,
       icon: FileText,
       tone: "blue",
       href: "/tagihan",
     },
     {
       label: "Pengeluaran kas tercatat",
-      value: keluar > 0 ? 1 : 0,
+      value: admin.data?.summary.expensesCount ?? 0,
       icon: TrendingDown,
       tone: "red",
       href: "/pengeluaran",
@@ -270,7 +272,7 @@ function Beranda() {
           <>
             {/* 1. PageHeaderCard Component ala apps/ppdb */}
             <PageHeaderCard
-              title="Dashboard Admin"
+              title={role === "superadmin" ? "Dashboard Superadmin" : "Dashboard Admin"}
               description="Ringkasan operasional keuangan SPP, santri aktif, dan arus kas pesantren."
               docKey="spp-beranda"
               loading={admin.isPending}
@@ -323,9 +325,16 @@ function Beranda() {
                 {
                   icon: Activity,
                   label: "Status Kas Operasional",
-                  value: saldo >= 0 ? "Surplus Kas" : "Defisit Kas",
+                  value:
+                    masuk === 0 && keluar === 0
+                      ? "Belum Ada Transaksi"
+                      : saldo > 0
+                        ? "Surplus Kas"
+                        : saldo === 0
+                          ? "Kas Seimbang"
+                          : "Defisit Kas",
                   active: true,
-                  pulse: true,
+                  pulse: masuk > 0 || keluar > 0,
                 },
                 {
                   icon: Users,

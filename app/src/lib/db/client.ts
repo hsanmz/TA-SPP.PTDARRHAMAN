@@ -1,8 +1,14 @@
+import { createRequire } from "node:module";
 import { createClient as createWebClient, type Client as WebClient } from "@libsql/client/web";
 import { drizzle as drizzleWeb } from "drizzle-orm/libsql/web";
 import { drizzle as drizzleD1 } from "drizzle-orm/d1";
 import { schema } from "../../../drizzle/schema";
 import { getServerEnv, type D1DatabaseLike } from "../storage";
+
+function loadNodeModule<T>(specifier: string): T {
+  const req = createRequire(import.meta.url);
+  return req(specifier) as T;
+}
 
 type LibSqlClient = WebClient | { execute: (...args: unknown[]) => Promise<unknown> };
 type D1DbInstance = ReturnType<typeof drizzleD1<typeof schema>>;
@@ -37,9 +43,10 @@ export function getClient(): LibSqlClient | D1DatabaseLike {
     const authToken = process.env["DATABASE_AUTH_TOKEN"];
     if (url.startsWith("file:")) {
       try {
-        // Native local sqlite client jika tersedia
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const { createClient } = require("@libsql/client");
+        // Native local sqlite client via createRequire agar kompatibel dengan ESM (Vite 8 dev / Node)
+        const { createClient } = loadNodeModule<{
+          createClient: (cfg: { url: string; authToken?: string }) => LibSqlClient;
+        }>("@libsql/client");
         client = createClient({ url, authToken });
       } catch {
         client = createWebClient({ url, authToken });
@@ -64,8 +71,9 @@ export function getDb(): D1DbInstance | LocalDbInstance {
     const url = resolveDatabaseUrl();
     if (url.startsWith("file:")) {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const { drizzle } = require("drizzle-orm/libsql");
+        const { drizzle } = loadNodeModule<{
+          drizzle: typeof drizzleWeb;
+        }>("drizzle-orm/libsql");
         _localDb = drizzle(getClient() as WebClient, { schema });
       } catch {
         _localDb = drizzleWeb(getClient() as WebClient, { schema });

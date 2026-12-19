@@ -129,6 +129,12 @@ function TagihanMonitoringPage() {
       );
       void qc.invalidateQueries({ queryKey: ["invoices"] });
       void qc.invalidateQueries({ queryKey: ["invoices-archived"] });
+      void qc.invalidateQueries({ queryKey: ["invoice-group-detail", tagihanId] });
+      void qc.invalidateQueries({ queryKey: ["student-invoices"] });
+      void qc.invalidateQueries({ queryKey: ["payments"] });
+      void qc.invalidateQueries({ queryKey: ["payments-voided"] });
+      void qc.invalidateQueries({ queryKey: ["beranda-admin"] });
+      void qc.invalidateQueries({ queryKey: ["laporan"] });
       void navigate({ to: res.deleted ? "/tagihan" : "/arsip" });
     },
     onError: (e: Error) => {
@@ -461,7 +467,7 @@ function TagihanMonitoringPage() {
                             <tr
                               key={p.id}
                               onClick={() => {
-                                if (p.receipt_number) {
+                                if (p.receipt_number && p.status === "confirmed") {
                                   void navigate({
                                     to: "/kuitansi/$nomor",
                                     params: { nomor: p.receipt_number },
@@ -470,7 +476,7 @@ function TagihanMonitoringPage() {
                               }}
                               className={cn(
                                 "transition-colors",
-                                p.receipt_number
+                                p.receipt_number && p.status === "confirmed"
                                   ? "hover:bg-emerald-50/40 cursor-pointer"
                                   : "hover:bg-slate-50/70",
                               )}
@@ -515,7 +521,7 @@ function TagihanMonitoringPage() {
                                 />
                               </td>
                               <td className="py-3 px-4 text-right">
-                                {p.receipt_number ? (
+                                {p.receipt_number && p.status === "confirmed" ? (
                                   <Link to="/kuitansi/$nomor" params={{ nomor: p.receipt_number }}>
                                     <Button
                                       variant="outline"
@@ -526,6 +532,10 @@ function TagihanMonitoringPage() {
                                       <span className="font-mono">{p.receipt_number}</span>
                                     </Button>
                                   </Link>
+                                ) : p.receipt_number ? (
+                                  <span className="font-mono text-xs text-slate-400 line-through">
+                                    {p.receipt_number}
+                                  </span>
                                 ) : (
                                   <span className="text-xs text-slate-400">-</span>
                                 )}
@@ -580,7 +590,7 @@ function TagihanMonitoringPage() {
                               {paymentChannelShortLabel(p.method)}
                             </Badge>
                           </div>
-                          {p.receipt_number && (
+                          {p.receipt_number && p.status === "confirmed" ? (
                             <Link
                               to="/kuitansi/$nomor"
                               params={{ nomor: p.receipt_number }}
@@ -595,7 +605,11 @@ function TagihanMonitoringPage() {
                                 <span className="font-mono">Kuitansi {p.receipt_number}</span>
                               </Button>
                             </Link>
-                          )}
+                          ) : p.receipt_number ? (
+                            <p className="text-[11px] font-mono text-slate-400 line-through">
+                              {p.receipt_number}
+                            </p>
+                          ) : null}
                         </div>
                       ))
                     )}
@@ -683,7 +697,7 @@ function TagihanMonitoringPage() {
                     <div
                       key={p.id}
                       onClick={() => {
-                        if (p.receipt_number) {
+                        if (p.receipt_number && p.status === "confirmed") {
                           void navigate({
                             to: "/kuitansi/$nomor",
                             params: { nomor: p.receipt_number },
@@ -693,6 +707,7 @@ function TagihanMonitoringPage() {
                       className={cn(
                         "flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white p-3 transition-colors",
                         p.receipt_number &&
+                          p.status === "confirmed" &&
                           "hover:border-emerald-300 hover:bg-emerald-50/30 cursor-pointer",
                       )}
                     >
@@ -726,7 +741,7 @@ function TagihanMonitoringPage() {
                         </p>
                       </div>
 
-                      {p.receipt_number && (
+                      {p.receipt_number && p.status === "confirmed" ? (
                         <Link to="/kuitansi/$nomor" params={{ nomor: p.receipt_number }}>
                           <Button
                             variant="outline"
@@ -737,7 +752,11 @@ function TagihanMonitoringPage() {
                             <span className="font-mono">{p.receipt_number}</span>
                           </Button>
                         </Link>
-                      )}
+                      ) : p.receipt_number ? (
+                        <span className="font-mono text-[11px] text-slate-400 line-through shrink-0">
+                          {p.receipt_number}
+                        </span>
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -871,7 +890,7 @@ function TagihanMonitoringPage() {
         onClose={() => setConfirmArchive(false)}
         onConfirm={() => archiveGroup.mutate()}
         title="Hapus Tagihan Ini?"
-        message="Jika belum ada pembayaran sama sekali, tagihan ini (beserta event-nya) akan dihapus permanen. Jika sudah ada pembayaran, tagihan akan di-soft delete dan masuk ke halaman Arsip Dihapus."
+        message="Jika belum ada uang masuk (confirmed) maupun pembayaran dibatalkan (voided), tagihan ini (beserta event-nya) akan dihapus permanen. Jika sudah ada, tagihan akan di-soft delete dan masuk ke menu Arsip."
         confirmLabel="Hapus Tagihan"
         variant="destructive"
         loading={archiveGroup.isPending}

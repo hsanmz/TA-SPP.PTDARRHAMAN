@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   CheckCircle2,
   Copy,
   KeyRound,
@@ -55,12 +56,7 @@ import {
   MAX_ADDRESS,
   MAX_EMAIL,
   MAX_NAME,
-  normalizeUsername,
   onlyPhoneChars,
-  USERNAME_HINT,
-  USERNAME_MAX,
-  USERNAME_MIN,
-  isValidUsername,
   isValidPhone,
 } from "@/lib/validation";
 
@@ -87,7 +83,6 @@ const empty = {
   phone: "",
   email: "",
   address: "",
-  username: "",
   student_ids: [] as string[],
 };
 const PAGE_SIZE = 15;
@@ -101,6 +96,16 @@ type CredentialResult = {
     waLink?: string;
   };
   tempPassword?: string;
+};
+
+type CreatedParentSummary = CredentialResult & {
+  saved: {
+    full_name: string;
+    phone: string | null;
+    email: string | null;
+    address: string | null;
+    student_ids: string[];
+  };
 };
 
 function OrangTua() {
@@ -117,6 +122,7 @@ function OrangTua() {
   const [deleteParentId, setDeleteParentId] = useState<string | null>(null);
   const [studentSearch, setStudentSearch] = useState("");
   const [credential, setCredential] = useState<CredentialResult | null>(null);
+  const [createdParent, setCreatedParent] = useState<CreatedParentSummary | null>(null);
   const [resetParentId, setResetParentId] = useState<string | null>(null);
   const [manageParentId, setManageParentId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({
@@ -146,6 +152,13 @@ function OrangTua() {
     queryFn: () => listParentStudents(),
   });
 
+  const closeCreateModal = () => {
+    setOpen(false);
+    setCreatedParent(null);
+    setForm({ ...empty });
+    setStudentSearch("");
+  };
+
   const save = useMutation({
     mutationFn: () =>
       createParent({
@@ -154,20 +167,27 @@ function OrangTua() {
           phone: form.phone.trim(),
           email: form.email.trim() || null,
           address: form.address.trim() || null,
-          username: form.username.trim().toLowerCase() || null,
           student_ids: form.student_ids,
         },
       }),
     onSuccess: (result) => {
-      toast.success("Data orang tua dan akun login berhasil dibuat");
-      setCredential({
+      toast.success(
+        result.delivery.sent
+          ? "Data orang tua tersimpan & kredensial terkirim"
+          : "Data orang tua tersimpan (kirim kredensial manual)",
+      );
+      setCreatedParent({
         username: result.username,
         delivery: result.delivery,
         tempPassword: result.tempPassword ?? undefined,
+        saved: result.saved ?? {
+          full_name: form.full_name.trim(),
+          phone: form.phone.trim() || null,
+          email: form.email.trim() || null,
+          address: form.address.trim() || null,
+          student_ids: form.student_ids,
+        },
       });
-      setOpen(false);
-      setForm({ ...empty });
-      setStudentSearch("");
       void qc.invalidateQueries({ queryKey: ["parents"] });
       void qc.invalidateQueries({ queryKey: ["parent-students"] });
     },
@@ -235,10 +255,15 @@ function OrangTua() {
 
   const removeParent = async (id: string) => {
     try {
-      await deleteParent({ data: { id } });
-      toast.success("Data orang tua berhasil dihapus");
+      const res = await deleteParent({ data: { id } });
+      toast.success(
+        res.deleted
+          ? "Data orang tua dihapus permanen (santri terkait belum punya kuitansi)"
+          : "Data orang tua diarsipkan (soft delete) ke menu Arsip",
+      );
       setDeleteParentId(null);
       void qc.invalidateQueries({ queryKey: ["parents"] });
+      void qc.invalidateQueries({ queryKey: ["parents-archived"] });
       void qc.invalidateQueries({ queryKey: ["parent-students"] });
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Gagal menghapus");
@@ -306,14 +331,13 @@ function OrangTua() {
   const totalStudentLinks = links.length;
 
   const formPhoneValid = !form.phone.trim() || isValidPhone(form.phone);
-  const formUsernameValid = !form.username.trim() || isValidUsername(form.username.trim());
   const formEmailValid = !form.email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim());
   const canSaveParent =
     form.full_name.trim().length > 0 &&
     formPhoneValid &&
-    formUsernameValid &&
     formEmailValid &&
     form.student_ids.length > 0;
+  const createShowingResult = createdParent !== null;
 
   const studentResults = students.filter((student) => {
     const q = studentSearch.toLowerCase();
@@ -843,183 +867,345 @@ function OrangTua() {
         </Modal>
       )}
 
-      {/* Modal Tambah Orang Tua */}
+      {/* Slide Modal Tambah Orang Tua (Form → Hasil Data Tersimpan & Kredensial) */}
       <Modal
         isOpen={open}
-        onClose={() => setOpen(false)}
-        title="Tambah Orang Tua Baru"
-        description="Akun login dibuat otomatis. Kata sandi sementara dikirim ke WhatsApp atau email wali."
+        onClose={closeCreateModal}
+        title={createShowingResult ? "Data Orang Tua Tersimpan" : "Tambah Orang Tua Baru"}
+        description={
+          createShowingResult
+            ? "Ringkasan data yang masuk ke sistem, kredensial hasil generate, dan status pengiriman."
+            : "Username & kata sandi sementara dibuat otomatis oleh sistem saat data disimpan."
+        }
         footer={
-          <>
-            <Button
-              variant="ghost"
-              className="rounded-full"
-              onClick={() => setOpen(false)}
-              disabled={save.isPending}
-            >
-              Batal
+          createShowingResult ? (
+            <Button className="rounded-full px-6" onClick={closeCreateModal}>
+              Selesai
             </Button>
-            <Button
-              className="rounded-full px-5"
-              onClick={() => save.mutate()}
-              disabled={save.isPending || !canSaveParent}
-            >
-              {save.isPending ? "Menyimpan..." : "Simpan Data"}
-            </Button>
-          </>
+          ) : (
+            <>
+              <Button
+                variant="ghost"
+                className="rounded-full"
+                onClick={closeCreateModal}
+                disabled={save.isPending}
+              >
+                Batal
+              </Button>
+              <Button
+                className="rounded-full px-5"
+                onClick={() => save.mutate()}
+                disabled={save.isPending || !canSaveParent}
+              >
+                {save.isPending ? "Menyimpan..." : "Simpan Data"}
+              </Button>
+            </>
+          )
         }
       >
-        <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="full_name" className="text-xs font-semibold text-slate-700">
-              Nama Lengkap Wali <span className="text-rose-danger">*</span>
-            </Label>
-            <Input
-              id="full_name"
-              placeholder="Contoh: H. Ahmad Subardjo"
-              className="rounded-xl"
-              value={form.full_name}
-              maxLength={MAX_NAME}
-              onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-            />
-          </div>
+        <div className="-mx-1 overflow-hidden">
+          <div
+            className="flex w-[200%] transition-transform duration-300 ease-out"
+            style={{ transform: createShowingResult ? "translateX(-50%)" : "translateX(0)" }}
+          >
+            {/* Slide 1: Form Input */}
+            <div
+              className="grid w-1/2 shrink-0 px-1 transition-[grid-template-rows] duration-300 ease-out"
+              style={{ gridTemplateRows: createShowingResult ? "0fr" : "1fr" }}
+              aria-hidden={createShowingResult}
+              inert={createShowingResult ? true : undefined}
+            >
+              <div className="min-h-0 overflow-hidden space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="full_name" className="text-xs font-semibold text-slate-700">
+                    Nama Lengkap Wali <span className="text-rose-danger">*</span>
+                  </Label>
+                  <Input
+                    id="full_name"
+                    placeholder="Contoh: H. Ahmad Subardjo"
+                    className="rounded-xl"
+                    value={form.full_name}
+                    maxLength={MAX_NAME}
+                    onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                  />
+                </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="phone" className="text-xs font-semibold text-slate-700">
-              Nomor WhatsApp / HP (opsional)
-            </Label>
-            <Input
-              id="phone"
-              type="tel"
-              inputMode="tel"
-              placeholder="081234567890"
-              className="rounded-xl font-mono"
-              value={form.phone}
-              maxLength={16}
-              onChange={(e) => setForm({ ...form, phone: onlyPhoneChars(e.target.value) })}
-              aria-invalid={form.phone.length > 0 && !formPhoneValid}
-            />
-            <p className="text-[11px] text-muted-foreground">
-              10–15 digit, contoh 081234567890. Hanya angka dan tanda +.
-            </p>
-            {form.phone.length > 0 && !formPhoneValid && (
-              <p className="text-[11px] text-rose-danger">Nomor WhatsApp/HP tidak valid.</p>
-            )}
-          </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="phone" className="text-xs font-semibold text-slate-700">
+                    Nomor WhatsApp / HP (opsional)
+                  </Label>
+                  <Input
+                    id="phone"
+                    type="tel"
+                    inputMode="tel"
+                    placeholder="081234567890"
+                    className="rounded-xl font-mono"
+                    value={form.phone}
+                    maxLength={16}
+                    onChange={(e) => setForm({ ...form, phone: onlyPhoneChars(e.target.value) })}
+                    aria-invalid={form.phone.length > 0 && !formPhoneValid}
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    10–15 digit, contoh 081234567890. Hanya angka dan tanda +.
+                  </p>
+                  {form.phone.length > 0 && !formPhoneValid && (
+                    <p className="text-[11px] text-rose-danger">Nomor WhatsApp/HP tidak valid.</p>
+                  )}
+                </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="username" className="text-xs font-semibold text-slate-700">
-              Username Akun Login (opsional)
-            </Label>
-            <Input
-              id="username"
-              placeholder="Kosongkan untuk dibuat otomatis"
-              className="rounded-xl font-mono"
-              value={form.username}
-              maxLength={USERNAME_MAX}
-              autoCapitalize="none"
-              onChange={(e) => setForm({ ...form, username: normalizeUsername(e.target.value) })}
-              aria-invalid={!formUsernameValid}
-            />
-            <p className="text-[11px] text-muted-foreground">{USERNAME_HINT}</p>
-            {form.username.length > 0 && form.username.length < USERNAME_MIN && (
-              <p className="text-[11px] text-rose-danger">
-                Username minimal {USERNAME_MIN} karakter.
-              </p>
-            )}
-            {!formUsernameValid && form.username.length >= USERNAME_MIN && (
-              <p className="text-[11px] text-rose-danger">Format username tidak valid.</p>
-            )}
-          </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="email" className="text-xs font-semibold text-slate-700">
+                    Alamat Email (opsional)
+                  </Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    placeholder="orangtua@gmail.com"
+                    className="rounded-xl"
+                    value={form.email}
+                    maxLength={MAX_EMAIL}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    aria-invalid={!formEmailValid}
+                  />
+                  {!formEmailValid && (
+                    <p className="text-[11px] text-rose-danger">Format email tidak valid.</p>
+                  )}
+                </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="email" className="text-xs font-semibold text-slate-700">
-              Alamat Email (opsional)
-            </Label>
-            <Input
-              id="email"
-              type="email"
-              placeholder="orangtua@gmail.com"
-              className="rounded-xl"
-              value={form.email}
-              maxLength={MAX_EMAIL}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              aria-invalid={!formEmailValid}
-            />
-            {!formEmailValid && (
-              <p className="text-[11px] text-rose-danger">Format email tidak valid.</p>
-            )}
-          </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="address" className="text-xs font-semibold text-slate-700">
+                    Alamat Domisili (opsional)
+                  </Label>
+                  <Input
+                    id="address"
+                    placeholder="Jl. Pesantren No. 10, Jakarta"
+                    className="rounded-xl"
+                    value={form.address}
+                    maxLength={MAX_ADDRESS}
+                    onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  />
+                </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="address" className="text-xs font-semibold text-slate-700">
-              Alamat Domisili (opsional)
-            </Label>
-            <Input
-              id="address"
-              placeholder="Jl. Pesantren No. 10, Jakarta"
-              className="rounded-xl"
-              value={form.address}
-              maxLength={MAX_ADDRESS}
-              onChange={(e) => setForm({ ...form, address: e.target.value })}
-            />
-          </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label className="text-xs font-semibold text-slate-700">
+                      Santri Terhubung <span className="text-rose-danger">*</span>
+                    </Label>
+                    <span className="text-[11px] text-slate-500">
+                      {form.student_ids.length} dipilih
+                    </span>
+                  </div>
+                  <Input
+                    placeholder="Cari nama atau NIS santri..."
+                    className="rounded-xl"
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                  />
+                  <div className="max-h-52 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
+                    {studentResults.length === 0 ? (
+                      <p className="py-3 text-center text-xs text-slate-500">
+                        Tidak ada santri yang cocok.
+                      </p>
+                    ) : (
+                      studentResults.map((student) => {
+                        const checked = form.student_ids.includes(student.id);
+                        return (
+                          <label
+                            key={student.id}
+                            className={cn(
+                              "flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors",
+                              checked ? "bg-emerald-light/60" : "hover:bg-slate-50",
+                            )}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleStudent(student.id)}
+                              className="h-4 w-4 accent-emerald-600"
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium text-slate-800">
+                                {student.full_name}
+                              </span>
+                              <span className="block text-[11px] text-slate-500">
+                                NIS {student.nis}
+                                {student.class_name ? ` · Kelas ${student.class_name}` : ""}
+                              </span>
+                            </span>
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Wali harus terhubung ke minimal satu santri agar bisa melihat tagihan dan
+                    kuitansi.
+                  </p>
+                  {form.student_ids.length === 0 && (
+                    <p className="text-[11px] text-rose-danger">Pilih minimal satu santri.</p>
+                  )}
+                </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label className="text-xs font-semibold text-slate-700">
-                Santri Terhubung <span className="text-rose-danger">*</span>
-              </Label>
-              <span className="text-[11px] text-slate-500">{form.student_ids.length} dipilih</span>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                  Username dan kata sandi sementara dibuat otomatis oleh sistem, lalu ditampilkan
+                  bersama ringkasan data setelah disimpan.
+                </div>
+              </div>
             </div>
-            <Input
-              placeholder="Cari nama atau NIS santri..."
-              className="rounded-xl"
-              value={studentSearch}
-              onChange={(e) => setStudentSearch(e.target.value)}
-            />
-            <div className="max-h-52 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
-              {studentResults.length === 0 ? (
-                <p className="py-3 text-center text-xs text-slate-500">
-                  Tidak ada santri yang cocok.
-                </p>
-              ) : (
-                studentResults.map((student) => {
-                  const checked = form.student_ids.includes(student.id);
-                  return (
-                    <label
-                      key={student.id}
-                      className={cn(
-                        "flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors",
-                        checked ? "bg-emerald-light/60" : "hover:bg-slate-50",
+
+            {/* Slide 2: Hasil Data Masuk, Kredensial & Status Kirim */}
+            <div
+              className="grid w-1/2 shrink-0 px-1 transition-[grid-template-rows] duration-300 ease-out"
+              style={{ gridTemplateRows: createShowingResult ? "1fr" : "0fr" }}
+              aria-hidden={!createShowingResult}
+              inert={!createShowingResult ? true : undefined}
+            >
+              <div className="min-h-0 overflow-hidden">
+                {createdParent && (
+                  <div className="space-y-3">
+                    {createdParent.delivery.sent ? (
+                      <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                        <div>
+                          <p className="font-semibold">Status Pengiriman: Terkirim otomatis</p>
+                          <p className="mt-0.5">
+                            Kredensial berhasil dikirim melalui{" "}
+                            {createdParent.delivery.channel === "email" ? "email" : "WhatsApp"}.
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                        <div className="space-y-1">
+                          <p className="font-semibold">
+                            Status Pengiriman: Tidak terkirim otomatis
+                          </p>
+                          <p>
+                            {createdParent.delivery.reason ||
+                              "Provider WhatsApp/email belum dikonfigurasi."}{" "}
+                            Akun tetap tersimpan dan dapat langsung digunakan.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Ringkasan Data Masuk ke Sistem */}
+                    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-xs">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        Data yang Masuk ke Sistem
+                      </p>
+                      <div className="divide-y divide-slate-100">
+                        <div className="flex items-center justify-between gap-2 py-1.5">
+                          <span className="text-slate-500">Nama Lengkap</span>
+                          <span className="font-semibold text-slate-900 text-right">
+                            {createdParent.saved.full_name}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 py-1.5">
+                          <span className="text-slate-500">WhatsApp / HP</span>
+                          <span className="font-mono text-slate-800 text-right">
+                            {createdParent.saved.phone || "—"}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 py-1.5">
+                          <span className="text-slate-500">Email</span>
+                          <span className="text-slate-800 text-right break-all">
+                            {createdParent.saved.email || "—"}
+                          </span>
+                        </div>
+                        <div className="flex items-start justify-between gap-2 py-1.5">
+                          <span className="text-slate-500 shrink-0">Alamat</span>
+                          <span className="text-slate-800 text-right">
+                            {createdParent.saved.address || "—"}
+                          </span>
+                        </div>
+                        <div className="flex items-start justify-between gap-2 py-1.5">
+                          <span className="text-slate-500 shrink-0">Santri Terhubung</span>
+                          <div className="flex flex-wrap justify-end gap-1">
+                            {createdParent.saved.student_ids.map((sid) => {
+                              const st = students.find((s) => s.id === sid);
+                              return (
+                                <Badge
+                                  key={sid}
+                                  variant="outline"
+                                  className="rounded-full text-[10px]"
+                                >
+                                  {st ? `${st.full_name} (${st.nis})` : sid.slice(0, 8)}
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Kredensial Hasil Generate Sistem */}
+                    <div className="space-y-2 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                        Kredensial Hasil Generate Sistem
+                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs text-slate-600">Username</span>
+                        <span className="flex items-center gap-1.5 font-mono text-sm font-semibold text-slate-900">
+                          {createdParent.username}
+                          <button
+                            type="button"
+                            className="text-slate-400 hover:text-emerald-700"
+                            onClick={() => {
+                              void navigator.clipboard.writeText(createdParent.username);
+                              toast.success("Username disalin");
+                            }}
+                            title="Salin username"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+                        </span>
+                      </div>
+                      {createdParent.tempPassword && (
+                        <div className="flex items-center justify-between gap-2 border-t border-emerald-200/60 pt-2">
+                          <span className="text-xs text-slate-600">Kata sandi sementara</span>
+                          <span className="flex items-center gap-1.5 font-mono text-sm font-bold text-slate-900">
+                            <span className="rounded bg-white px-2 py-0.5 ring-1 ring-slate-200 select-all">
+                              {createdParent.tempPassword}
+                            </span>
+                            <button
+                              type="button"
+                              className="text-slate-400 hover:text-emerald-700"
+                              onClick={() => {
+                                void navigator.clipboard.writeText(
+                                  createdParent.tempPassword ?? "",
+                                );
+                                toast.success("Kata sandi disalin");
+                              }}
+                              title="Salin kata sandi"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
+                          </span>
+                        </div>
                       )}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleStudent(student.id)}
-                        className="h-4 w-4 accent-emerald-600"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium text-slate-800">
-                          {student.full_name}
-                        </span>
-                        <span className="block text-[11px] text-slate-500">
-                          NIS {student.nis}
-                          {student.class_name ? ` · Kelas ${student.class_name}` : ""}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })
-              )}
+                    </div>
+
+                    {createdParent.delivery.waLink && (
+                      <Button
+                        asChild
+                        className="w-full rounded-full bg-emerald-600 hover:bg-emerald-700"
+                      >
+                        <a href={createdParent.delivery.waLink} target="_blank" rel="noreferrer">
+                          Kirim Manual via WhatsApp
+                        </a>
+                      </Button>
+                    )}
+
+                    <p className="text-[11px] text-muted-foreground">
+                      Wali dianjurkan mengganti kata sandi setelah login pertama melalui menu
+                      Profil.
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Wali harus terhubung ke minimal satu santri agar bisa melihat tagihan dan kuitansi.
-            </p>
-            {form.student_ids.length === 0 && (
-              <p className="text-[11px] text-rose-danger">Pilih minimal satu santri.</p>
-            )}
           </div>
         </div>
       </Modal>
@@ -1217,9 +1403,9 @@ function OrangTua() {
         isOpen={deleteParentId !== null}
         onClose={() => setDeleteParentId(null)}
         onConfirm={() => deleteParentId && void removeParent(deleteParentId)}
-        title="Hapus Data Orang Tua?"
-        message="Data orang tua dan relasi hubungan dengan santri akan dihapus. Tagihan dan kuitansi pembayaran santri tetap aman tersimpan di sistem."
-        confirmLabel="Hapus Orang Tua"
+        title="Hapus / Arsipkan Data Orang Tua?"
+        message="Jika tidak terhubung ke santri yang memiliki kuitansi sah (confirmed) maupun pembayaran dibatalkan (voided), data orang tua akan dihapus permanen. Jika sudah ada, data akan diarsipkan (soft delete) ke menu Arsip dan akses loginnya dinonaktifkan."
+        confirmLabel="Hapus / Arsipkan"
         variant="destructive"
       />
     </AppShell>

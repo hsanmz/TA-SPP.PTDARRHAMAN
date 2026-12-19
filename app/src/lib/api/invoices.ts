@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, like, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, like, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { chunkArray, db } from "@/lib/db/client";
+import { chunkArray, db, withTransaction } from "@/lib/db/client";
 import { events, invoices, payments, sppSettings, students } from "../../../drizzle/schema";
 import { requireAdmin } from "@/lib/backend/auth";
 import { sppAmountForStudent } from "@/lib/backend/spp";
@@ -277,27 +277,31 @@ export const getInvoiceGroupDetail = createServerFn({ method: "POST" })
 export const archiveInvoice = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
-    await requireAdmin();
-    const paid = await db
+    const user = await requireAdmin();
+    // Soft delete ke arsip hanya jika sudah ada uang masuk (confirmed) atau transaksi dibatalkan (voided) untuk jejak audit.
+    const keepPay = await db
       .select({ n: sql<number>`count(*)` })
       .from(payments)
-      .where(and(eq(payments.invoice_id, data.id), eq(payments.status, "confirmed")))
+      .where(
+        and(
+          eq(payments.invoice_id, data.id),
+          isNull(payments.deleted_at),
+          or(eq(payments.status, "confirmed"), eq(payments.status, "voided")),
+        ),
+      )
       .get();
-    if ((paid?.n ?? 0) > 0) throw new Error("Tagihan dengan pembayaran tidak bisa diarsipkan.");
 
-    const anyPay = await db
-      .select({ n: sql<number>`count(*)` })
-      .from(payments)
-      .where(eq(payments.invoice_id, data.id))
-      .get();
-    if ((anyPay?.n ?? 0) === 0) {
-      await db.delete(invoices).where(eq(invoices.id, data.id));
+    if ((keepPay?.n ?? 0) === 0) {
+      await withTransaction(async (tx) => {
+        await tx.delete(payments).where(eq(payments.invoice_id, data.id));
+        await tx.delete(invoices).where(eq(invoices.id, data.id));
+      });
       return { ok: true, deleted: true };
     }
 
     await db
       .update(invoices)
-      .set({ deleted_at: new Date(), status: "cancelled" })
+      .set({ deleted_at: new Date(), deleted_by: user.id })
       .where(eq(invoices.id, data.id));
     return { ok: true, deleted: false };
   });
@@ -725,13 +729,20 @@ export const archiveInvoiceGroup = createServerFn({ method: "POST" })
     if (groupRows.length === 0) throw new Error("Tagihan tidak ditemukan.");
     const invoiceIds = groupRows.map((r) => r.id);
 
-    const anyPayCount = (
+    // Soft delete ke arsip hanya jika ada uang masuk (confirmed) atau pembayaran dibatalkan (voided) untuk jejak audit.
+    const keepPayCount = (
       await Promise.all(
         chunkArray(invoiceIds, 50).map((batch) =>
           db
             .select({ n: sql<number>`count(*)` })
             .from(payments)
-            .where(inArray(payments.invoice_id, batch))
+            .where(
+              and(
+                inArray(payments.invoice_id, batch),
+                isNull(payments.deleted_at),
+                or(eq(payments.status, "confirmed"), eq(payments.status, "voided")),
+              ),
+            )
             .get(),
         ),
       )
@@ -741,14 +752,17 @@ export const archiveInvoiceGroup = createServerFn({ method: "POST" })
       new Set(groupRows.map((r) => r.event_id).filter((id): id is string => Boolean(id))),
     );
 
-    // Jika belum ada pembayaran sama sekali -> HARD DELETE permanen
-    if (anyPayCount === 0) {
-      for (const batch of chunkArray(invoiceIds, 50)) {
-        await db.delete(invoices).where(inArray(invoices.id, batch));
-      }
-      if (eventIds.length > 0) {
-        await db.delete(events).where(inArray(events.id, eventIds));
-      }
+    // Jika belum ada pembayaran confirmed maupun voided -> HARD DELETE permanen
+    if (keepPayCount === 0) {
+      await withTransaction(async (tx) => {
+        for (const batch of chunkArray(invoiceIds, 50)) {
+          await tx.delete(payments).where(inArray(payments.invoice_id, batch));
+          await tx.delete(invoices).where(inArray(invoices.id, batch));
+        }
+        if (eventIds.length > 0) {
+          await tx.delete(events).where(inArray(events.id, eventIds));
+        }
+      });
       return { ok: true, deleted: true };
     }
 

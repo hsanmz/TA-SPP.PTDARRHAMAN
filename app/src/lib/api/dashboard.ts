@@ -48,6 +48,7 @@ export const dashboardSummary = createServerFn({ method: "POST" })
       db
         .select({
           total: sql<number>`coalesce(sum(${invoices.amount} - ${invoices.paid_amount}), 0)`,
+          count: sql<number>`count(*)`,
         })
         .from(invoices)
         .where(and(isNull(invoices.deleted_at), inArray(invoices.status, ["unpaid", "partial"])))
@@ -99,6 +100,7 @@ export const dashboardSummary = createServerFn({ method: "POST" })
     return {
       students: studentCount?.n ?? 0,
       outstanding: outstanding?.total ?? 0,
+      unpaidInvoicesCount: outstanding?.count ?? 0,
       masuk,
       cash,
       transfer,
@@ -110,6 +112,7 @@ export const dashboardSummary = createServerFn({ method: "POST" })
       infaqTransfer,
       infaqGateway,
       keluar: expenseRows.reduce((s, e) => s + e.amount, 0),
+      expensesCount: expenseRows.length,
       pending: pendingRows?.n ?? 0,
     };
   });

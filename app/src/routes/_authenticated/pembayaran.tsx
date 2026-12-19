@@ -361,7 +361,10 @@ function Pembayaran() {
     onSuccess: () => {
       toast.success("Pembayaran dikonfirmasi, kuitansi telah terbit");
       void qc.invalidateQueries({ queryKey: ["payments"] });
+      void qc.invalidateQueries({ queryKey: ["payments-voided"] });
       void qc.invalidateQueries({ queryKey: ["invoices"] });
+      void qc.invalidateQueries({ queryKey: ["student-invoices"] });
+      void qc.invalidateQueries({ queryKey: ["invoice-group-detail"] });
       void qc.invalidateQueries({ queryKey: ["beranda-admin"] });
       void qc.invalidateQueries({ queryKey: ["laporan"] });
     },
@@ -375,7 +378,10 @@ function Pembayaran() {
       toast.success("Pembayaran ditolak");
       setRejectTarget(null);
       void qc.invalidateQueries({ queryKey: ["payments"] });
+      void qc.invalidateQueries({ queryKey: ["payments-voided"] });
       void qc.invalidateQueries({ queryKey: ["invoices"] });
+      void qc.invalidateQueries({ queryKey: ["student-invoices"] });
+      void qc.invalidateQueries({ queryKey: ["invoice-group-detail"] });
       void qc.invalidateQueries({ queryKey: ["beranda-admin"] });
       void qc.invalidateQueries({ queryKey: ["laporan"] });
     },
@@ -391,7 +397,10 @@ function Pembayaran() {
       toast.success("Pembayaran dibatalkan dan saldo tagihan dikembalikan");
       setVoidTarget(null);
       void qc.invalidateQueries({ queryKey: ["payments"] });
+      void qc.invalidateQueries({ queryKey: ["payments-voided"] });
       void qc.invalidateQueries({ queryKey: ["invoices"] });
+      void qc.invalidateQueries({ queryKey: ["student-invoices"] });
+      void qc.invalidateQueries({ queryKey: ["invoice-group-detail"] });
       void qc.invalidateQueries({ queryKey: ["beranda-admin"] });
       void qc.invalidateQueries({ queryKey: ["laporan"] });
     },
@@ -588,7 +597,7 @@ function Pembayaran() {
                         <tr
                           key={p.id}
                           onClick={() => {
-                            if (p.receipt_number) {
+                            if (p.receipt_number && p.status === "confirmed") {
                               void navigate({
                                 to: "/kuitansi/$nomor",
                                 params: { nomor: p.receipt_number },
@@ -597,7 +606,7 @@ function Pembayaran() {
                           }}
                           className={cn(
                             "transition-colors group",
-                            p.receipt_number
+                            p.receipt_number && p.status === "confirmed"
                               ? "hover:bg-slate-50/80 cursor-pointer"
                               : "hover:bg-slate-50/60",
                           )}
@@ -608,9 +617,13 @@ function Pembayaran() {
                               {studentName}
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
-                              {p.receipt_number ? (
+                              {p.receipt_number && p.status === "confirmed" ? (
                                 <span className="font-mono text-[11px] font-semibold text-emerald-700 inline-flex items-center gap-1">
                                   <Receipt className="h-3 w-3 shrink-0" />
+                                  {p.receipt_number}
+                                </span>
+                              ) : p.receipt_number ? (
+                                <span className="font-mono text-[11px] text-slate-400 line-through">
                                   {p.receipt_number}
                                 </span>
                               ) : (
@@ -735,7 +748,7 @@ function Pembayaran() {
                                   </Button>
                                 </>
                               )}
-                              {p.receipt_number && (
+                              {p.receipt_number && p.status === "confirmed" && (
                                 <Link to="/kuitansi/$nomor" params={{ nomor: p.receipt_number }}>
                                   <Button
                                     type="button"
@@ -806,8 +819,12 @@ function Pembayaran() {
                         <div className="min-w-0">
                           <div className="font-semibold text-slate-900 truncate">{studentName}</div>
                           <div className="text-[11px] font-mono text-slate-500 mt-0.5">
-                            {p.receipt_number ? (
+                            {p.receipt_number && p.status === "confirmed" ? (
                               <span className="text-emerald-700 font-semibold">
+                                {p.receipt_number}
+                              </span>
+                            ) : p.receipt_number ? (
+                              <span className="text-slate-400 line-through">
                                 {p.receipt_number}
                               </span>
                             ) : (
@@ -864,7 +881,7 @@ function Pembayaran() {
                       )}
 
                       <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                        {p.receipt_number && (
+                        {p.receipt_number && p.status === "confirmed" && (
                           <Link
                             to="/kuitansi/$nomor"
                             params={{ nomor: p.receipt_number }}

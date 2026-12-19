@@ -5,11 +5,13 @@ import { toast } from "sonner";
 import {
   Archive,
   ArchiveRestore,
+  Ban,
   ChevronRight,
   Eye,
   FileText,
   History,
   Receipt,
+  UserCheck,
   Users,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -19,6 +21,8 @@ import {
   restoreInvoiceGroup,
   type GroupedInvoiceRow,
 } from "@/lib/api/invoices";
+import { listArchivedParents, restoreParent } from "@/lib/api/parents";
+import { listPayments, restoreVoidedPayment } from "@/lib/api/payments";
 import { getArchivedStudentDetail, listArchivedStudents, restoreStudent } from "@/lib/api/students";
 import { useAuth } from "@/lib/useAuth";
 import { rupiah, tanggal, tanggalJam } from "@/lib/format";
@@ -48,6 +52,8 @@ export const Route = createFileRoute("/_authenticated/arsip")({
 
 const PAGE_SIZE = 15;
 
+type ArsipTab = "invoices" | "students" | "parents" | "voided_payments";
+
 const statusLabel: Record<string, string> = {
   unpaid: "Belum Bayar",
   partial: "Sebagian (Cicilan)",
@@ -59,24 +65,23 @@ const statusLabel: Record<string, string> = {
   voided: "Dibatalkan",
 };
 
+type RestoreTarget = {
+  type: "invoice" | "student" | "parent" | "payment";
+  id: string;
+  label: string;
+};
+
 function ArsipPage() {
   const qc = useQueryClient();
   const { role, isAdmin, user } = useAuth();
-  const [tab, setTab] = useState<"invoices" | "students">("invoices");
+  const [tab, setTab] = useState<ArsipTab>("invoices");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
-  // Detail modal states (tetap di halaman Arsip, tidak keluar ke halaman aktif)
   const [selectedInvoice, setSelectedInvoice] = useState<GroupedInvoiceRow | null>(null);
   const [invoiceModalTab, setInvoiceModalTab] = useState<"students" | "payments">("students");
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
-
-  // Restore confirmation targets
-  const [restoreTarget, setRestoreTarget] = useState<{
-    type: "invoice" | "student";
-    id: string;
-    label: string;
-  } | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<RestoreTarget | null>(null);
 
   const {
     data: invData,
@@ -91,12 +96,13 @@ function ArsipPage() {
           page,
           pageSize: PAGE_SIZE,
           type: "all",
-          excludeSpp: true,
+          excludeSpp: false,
           status: "archived",
           search: search || undefined,
         },
       }),
     enabled: isAdmin,
+    staleTime: 0,
   });
 
   const {
@@ -108,6 +114,40 @@ function ArsipPage() {
     queryKey: ["students-archived"],
     queryFn: () => listArchivedStudents(),
     enabled: isAdmin,
+    staleTime: 0,
+  });
+
+  const {
+    data: archivedParents = [],
+    isPending: parentPending,
+    refetch: refetchParent,
+    isFetching: parentFetching,
+  } = useQuery({
+    queryKey: ["parents-archived"],
+    queryFn: () => listArchivedParents(),
+    enabled: isAdmin,
+    staleTime: 0,
+  });
+
+  const {
+    data: voidedData,
+    isPending: voidedPending,
+    refetch: refetchVoided,
+    isFetching: voidedFetching,
+  } = useQuery({
+    queryKey: ["payments-voided", page, search],
+    queryFn: () =>
+      listPayments({
+        data: {
+          admin: true,
+          status: "voided",
+          page,
+          pageSize: PAGE_SIZE,
+          search: search || undefined,
+        },
+      }),
+    enabled: isAdmin,
+    staleTime: 0,
   });
 
   const { data: invoiceDetail, isPending: invoiceDetailPending } = useQuery({
@@ -123,26 +163,45 @@ function ArsipPage() {
   });
 
   const restoreMut = useMutation({
-    mutationFn: async (target: { type: "invoice" | "student"; id: string }) => {
+    mutationFn: async (target: RestoreTarget) => {
       if (target.type === "invoice") {
         return restoreInvoiceGroup({ data: { id: target.id } });
       }
-      return restoreStudent({ data: { id: target.id } });
+      if (target.type === "student") {
+        return restoreStudent({ data: { id: target.id } });
+      }
+      if (target.type === "parent") {
+        return restoreParent({ data: { id: target.id } });
+      }
+      return restoreVoidedPayment({ data: { paymentId: target.id } });
     },
     onSuccess: (_, target) => {
-      toast.success(
-        target.type === "invoice"
-          ? "Tagihan berhasil dipulihkan ke daftar aktif"
-          : "Data siswa berhasil dipulihkan ke daftar aktif",
-      );
+      const messages: Record<RestoreTarget["type"], string> = {
+        invoice: "Tagihan berhasil dipulihkan ke daftar aktif",
+        student: "Data siswa berhasil dipulihkan ke daftar aktif",
+        parent: "Data orang tua berhasil dipulihkan ke daftar aktif",
+        payment: "Pembayaran berhasil dipulihkan ke status terkonfirmasi",
+      };
+      toast.success(messages[target.type]);
       setRestoreTarget(null);
       if (target.type === "invoice") setSelectedInvoice(null);
       if (target.type === "student") setSelectedStudentId(null);
       void qc.invalidateQueries({ queryKey: ["invoices-archived"] });
+      void qc.invalidateQueries({ queryKey: ["archived-invoice-detail"] });
       void qc.invalidateQueries({ queryKey: ["invoices"] });
+      void qc.invalidateQueries({ queryKey: ["invoice-group-detail"] });
+      void qc.invalidateQueries({ queryKey: ["student-invoices"] });
       void qc.invalidateQueries({ queryKey: ["students-archived"] });
+      void qc.invalidateQueries({ queryKey: ["archived-student-detail"] });
       void qc.invalidateQueries({ queryKey: ["students"] });
       void qc.invalidateQueries({ queryKey: ["students-min"] });
+      void qc.invalidateQueries({ queryKey: ["parents-archived"] });
+      void qc.invalidateQueries({ queryKey: ["parents"] });
+      void qc.invalidateQueries({ queryKey: ["parent-students"] });
+      void qc.invalidateQueries({ queryKey: ["payments-voided"] });
+      void qc.invalidateQueries({ queryKey: ["payments"] });
+      void qc.invalidateQueries({ queryKey: ["beranda-admin"] });
+      void qc.invalidateQueries({ queryKey: ["laporan"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -163,6 +222,10 @@ function ArsipPage() {
   const invTotal = invData?.total ?? 0;
   const invTotalPages = Math.max(1, Math.ceil(invTotal / PAGE_SIZE));
 
+  const voidedRows = voidedData?.rows ?? [];
+  const voidedTotal = voidedData?.total ?? 0;
+  const voidedTotalPages = Math.max(1, Math.ceil(voidedTotal / PAGE_SIZE));
+
   const q = search.trim().toLowerCase();
   const filteredStudents = archivedStudents.filter(
     (s) =>
@@ -175,25 +238,112 @@ function ArsipPage() {
   const studTotalPages = Math.max(1, Math.ceil(filteredStudents.length / PAGE_SIZE));
   const shownStudents = filteredStudents.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  const filteredParents = archivedParents.filter(
+    (p) =>
+      !q ||
+      [
+        p.full_name,
+        p.username ?? "",
+        p.phone ?? "",
+        p.email ?? "",
+        ...p.students.map((s) => `${s.full_name} ${s.nis}`),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+  );
+  const parentTotalPages = Math.max(1, Math.ceil(filteredParents.length / PAGE_SIZE));
+  const shownParents = filteredParents.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const handleRefresh = () => {
+    if (tab === "invoices") void refetchInv();
+    else if (tab === "students") void refetchStud();
+    else if (tab === "parents") void refetchParent();
+    else void refetchVoided();
+  };
+
+  const isLoadingHeader =
+    tab === "invoices"
+      ? invPending
+      : tab === "students"
+        ? studPending
+        : tab === "parents"
+          ? parentPending
+          : voidedPending;
+
+  const isRefreshing =
+    tab === "invoices"
+      ? invFetching
+      : tab === "students"
+        ? studFetching
+        : tab === "parents"
+          ? parentFetching
+          : voidedFetching;
+
+  const searchPlaceholder =
+    tab === "invoices"
+      ? "Cari judul tagihan, nama santri, atau NIS..."
+      : tab === "students"
+        ? "Cari nama, NIS, atau kelas siswa..."
+        : tab === "parents"
+          ? "Cari nama wali, username, HP, atau nama santri..."
+          : "Cari no. kuitansi, nama santri, atau NIS...";
+
+  const switchTab = (next: ArsipTab) => {
+    setTab(next);
+    setPage(1);
+  };
+
+  const confirmCopy: Record<RestoreTarget["type"], { title: string; message: string }> = {
+    invoice: {
+      title: "Pulihkan Tagihan dari Arsip?",
+      message: `Tagihan "${restoreTarget?.label ?? ""}" akan dikembalikan ke halaman Tagihan aktif.`,
+    },
+    student: {
+      title: "Pulihkan Siswa dari Arsip?",
+      message: `Data siswa "${restoreTarget?.label ?? ""}" akan dikembalikan ke daftar Siswa aktif.`,
+    },
+    parent: {
+      title: "Pulihkan Orang Tua dari Arsip?",
+      message: `Data orang tua "${restoreTarget?.label ?? ""}" beserta akses loginnya akan dikembalikan ke daftar aktif.`,
+    },
+    payment: {
+      title: "Pulihkan Status Pembayaran?",
+      message: `Pembayaran "${restoreTarget?.label ?? ""}" akan dikembalikan menjadi Terkonfirmasi (kuitansi aktif kembali dan saldo tagihan diperbarui).`,
+    },
+  };
+
   return (
     <AppShell role={role === "superadmin" ? "superadmin" : "admin"} title="Arsip" user={user}>
       <div className="space-y-6 animate-fade-in">
         <PageHeaderCard
           title="Arsip Data (Read-Only)"
-          description="Tagihan Non-SPP, event, dan data siswa yang diarsipkan karena sudah memiliki riwayat pembayaran. Klik item untuk memeriksa detail arsip atau memulihkannya."
-          loading={tab === "invoices" ? invPending : studPending}
+          description="Menyimpan tagihan yang sudah memiliki uang masuk/transaksi dibatalkan, siswa & orang tua yang sudah terkait kuitansi, serta pembayaran yang dibatalkan. Data arsip dapat ditinjau atau dipulihkan."
+          loading={isLoadingHeader}
           blocks={[
             {
               icon: FileText,
-              label: "Tagihan Diarsipkan",
+              label: "Tagihan",
               value: `${invTotal} grup`,
               active: tab === "invoices",
             },
             {
               icon: Users,
-              label: "Siswa Diarsipkan",
+              label: "Siswa",
               value: `${archivedStudents.length} santri`,
               active: tab === "students",
+            },
+            {
+              icon: UserCheck,
+              label: "Orang Tua",
+              value: `${archivedParents.length} wali`,
+              active: tab === "parents",
+            },
+            {
+              icon: Ban,
+              label: "Dibatalkan",
+              value: `${voidedTotal} trx`,
+              active: tab === "voided_payments",
             },
           ]}
         />
@@ -207,13 +357,10 @@ function ArsipPage() {
               "h-9 rounded-full px-4 text-xs font-semibold gap-1.5 cursor-pointer",
               tab === "invoices" ? "bg-emerald-primary text-white shadow-xs" : "bg-white",
             )}
-            onClick={() => {
-              setTab("invoices");
-              setPage(1);
-            }}
+            onClick={() => switchTab("invoices")}
           >
             <FileText className="h-3.5 w-3.5" />
-            <span>Tagihan Diarsipkan ({invTotal})</span>
+            <span>Tagihan ({invTotal})</span>
           </Button>
           <Button
             size="sm"
@@ -222,13 +369,34 @@ function ArsipPage() {
               "h-9 rounded-full px-4 text-xs font-semibold gap-1.5 cursor-pointer",
               tab === "students" ? "bg-emerald-primary text-white shadow-xs" : "bg-white",
             )}
-            onClick={() => {
-              setTab("students");
-              setPage(1);
-            }}
+            onClick={() => switchTab("students")}
           >
             <Users className="h-3.5 w-3.5" />
-            <span>Siswa Diarsipkan ({archivedStudents.length})</span>
+            <span>Siswa ({archivedStudents.length})</span>
+          </Button>
+          <Button
+            size="sm"
+            variant={tab === "parents" ? "default" : "outline"}
+            className={cn(
+              "h-9 rounded-full px-4 text-xs font-semibold gap-1.5 cursor-pointer",
+              tab === "parents" ? "bg-emerald-primary text-white shadow-xs" : "bg-white",
+            )}
+            onClick={() => switchTab("parents")}
+          >
+            <UserCheck className="h-3.5 w-3.5" />
+            <span>Orang Tua ({archivedParents.length})</span>
+          </Button>
+          <Button
+            size="sm"
+            variant={tab === "voided_payments" ? "default" : "outline"}
+            className={cn(
+              "h-9 rounded-full px-4 text-xs font-semibold gap-1.5 cursor-pointer",
+              tab === "voided_payments" ? "bg-emerald-primary text-white shadow-xs" : "bg-white",
+            )}
+            onClick={() => switchTab("voided_payments")}
+          >
+            <Ban className="h-3.5 w-3.5" />
+            <span>Pembayaran Dibatalkan ({voidedTotal})</span>
           </Button>
         </div>
 
@@ -239,13 +407,9 @@ function ArsipPage() {
             setPage(1);
           }}
           onSearchSubmit={(e) => e.preventDefault()}
-          searchPlaceholder={
-            tab === "invoices"
-              ? "Cari judul tagihan, nama santri, atau NIS..."
-              : "Cari nama, NIS, atau kelas siswa..."
-          }
-          onRefresh={() => void (tab === "invoices" ? refetchInv() : refetchStud())}
-          refreshing={tab === "invoices" ? invFetching : studFetching}
+          searchPlaceholder={searchPlaceholder}
+          onRefresh={handleRefresh}
+          refreshing={isRefreshing}
         />
 
         {tab === "invoices" ? (
@@ -258,7 +422,7 @@ function ArsipPage() {
                     <tr>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Tagihan</th>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Jenis</th>
-                      <th className="py-3 px-4 text-left whitespace-nowrap">Target & Terbayar</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Target &amp; Terbayar</th>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Status Terakhir</th>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Diarsipkan</th>
                       <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
@@ -277,7 +441,7 @@ function ArsipPage() {
                           <EmptyState
                             icon={Archive}
                             title="Belum ada tagihan yang diarsipkan"
-                            description="Tagihan yang dihapus sebelum ada pembayaran akan terhapus permanen. Hanya tagihan yang sudah memiliki pembayaran yang masuk ke sini."
+                            description="Tagihan yang dihapus sebelum ada uang masuk (confirmed) maupun pembayaran dibatalkan (voided) akan terhapus permanen."
                           />
                         </td>
                       </tr>
@@ -299,10 +463,17 @@ function ArsipPage() {
                               <ChevronRight className="h-3.5 w-3.5 text-slate-300 group-hover:text-emerald-600 transition-colors" />
                             </div>
                             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                              <span className="inline-flex items-center gap-1 font-medium text-slate-600">
-                                <Users className="h-3 w-3 text-slate-400" />
-                                {i.studentCount} santri
-                              </span>
+                              {i.isGroup ? (
+                                <span className="inline-flex items-center gap-1 font-medium text-slate-600">
+                                  <Users className="h-3 w-3 text-slate-400" />
+                                  {i.studentCount} santri
+                                </span>
+                              ) : (
+                                <span className="font-medium text-slate-600">
+                                  {i.student_name ?? "—"}
+                                  {i.student_nis ? ` (${i.student_nis})` : ""}
+                                </span>
+                              )}
                               <span>· {rupiah(i.unitAmount)} / santri</span>
                             </div>
                           </td>
@@ -314,10 +485,16 @@ function ArsipPage() {
                                 "text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full",
                                 i.type === "event"
                                   ? "border-purple-200 bg-purple-50 text-purple-800"
-                                  : "border-blue-200 bg-blue-50 text-blue-800",
+                                  : i.type === "spp"
+                                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                    : "border-blue-200 bg-blue-50 text-blue-800",
                               )}
                             >
-                              {i.type === "event" ? "Kegiatan" : "Non-SPP"}
+                              {i.type === "event"
+                                ? "Kegiatan"
+                                : i.type === "spp"
+                                  ? "SPP"
+                                  : "Non-SPP"}
                             </Badge>
                           </td>
 
@@ -399,7 +576,7 @@ function ArsipPage() {
                     <EmptyState
                       icon={Archive}
                       title="Belum ada tagihan yang diarsipkan"
-                      description="Hanya tagihan yang sudah memiliki pembayaran yang masuk ke sini."
+                      description="Hanya tagihan yang sudah memiliki uang masuk (confirmed) atau transaksi dibatalkan (voided) yang masuk ke sini."
                     />
                   </div>
                 ) : (
@@ -409,7 +586,8 @@ function ArsipPage() {
                         <div className="min-w-0">
                           <div className="font-semibold text-slate-900 truncate">{i.title}</div>
                           <div className="text-xs text-slate-500 mt-0.5">
-                            {i.studentCount} santri · Diarsipkan{" "}
+                            {i.isGroup ? `${i.studentCount} santri` : (i.student_name ?? "—")} ·
+                            Diarsipkan{" "}
                             {i.deleted_at ? tanggal(i.deleted_at) : tanggal(i.created_at)}
                           </div>
                         </div>
@@ -468,7 +646,7 @@ function ArsipPage() {
               )}
             </CardContent>
           </Card>
-        ) : (
+        ) : tab === "students" ? (
           <Card className="overflow-hidden rounded-2xl border-slate-100 bg-white shadow-sm">
             <CardContent className="p-0">
               {/* Desktop Table */}
@@ -478,7 +656,7 @@ function ArsipPage() {
                     <tr>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Siswa</th>
                       <th className="py-3 px-4 text-left whitespace-nowrap">NIS</th>
-                      <th className="py-3 px-4 text-left whitespace-nowrap">Kelas & Tingkat</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Kelas &amp; Tingkat</th>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Kontak Wali</th>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Diarsipkan</th>
                       <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
@@ -497,7 +675,7 @@ function ArsipPage() {
                           <EmptyState
                             icon={Archive}
                             title="Belum ada siswa yang diarsipkan"
-                            description="Siswa yang dihapus sebelum ada transaksi pembayaran akan terhapus permanen. Hanya siswa yang sudah memiliki transaksi yang masuk ke sini."
+                            description="Siswa yang belum punya kuitansi sah maupun transaksi dibatalkan (voided) akan terhapus permanen saat dihapus."
                           />
                         </td>
                       </tr>
@@ -593,7 +771,7 @@ function ArsipPage() {
                     <EmptyState
                       icon={Archive}
                       title="Belum ada siswa yang diarsipkan"
-                      description="Hanya siswa yang sudah memiliki transaksi pembayaran yang masuk ke sini."
+                      description="Hanya siswa yang sudah memiliki kuitansi sah atau transaksi dibatalkan (voided) yang masuk ke sini."
                     />
                   </div>
                 ) : (
@@ -659,6 +837,359 @@ function ArsipPage() {
                 <PaginationControls
                   page={page}
                   totalPages={studTotalPages}
+                  onPageChange={setPage}
+                />
+              )}
+            </CardContent>
+          </Card>
+        ) : tab === "parents" ? (
+          <Card className="overflow-hidden rounded-2xl border-slate-100 bg-white shadow-sm">
+            <CardContent className="p-0">
+              {/* Desktop Table */}
+              <div className="hidden md:block">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Orang Tua / Wali</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Kontak</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Santri Terhubung</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Diarsipkan</th>
+                      <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {parentPending ? (
+                      Array.from({ length: 4 }).map((_, idx) => (
+                        <tr key={idx} className="animate-pulse">
+                          <td colSpan={5} className="py-4 px-4 h-14 bg-slate-50/50" />
+                        </tr>
+                      ))
+                    ) : shownParents.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-12">
+                          <EmptyState
+                            icon={UserCheck}
+                            title="Belum ada orang tua yang diarsipkan"
+                            description="Orang tua yang tidak terhubung ke santri berkuitansi sah/dibatalkan akan terhapus permanen saat dihapus."
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      shownParents.map((p) => (
+                        <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <Avatar className="h-9 w-9 text-xs shrink-0">
+                                <AvatarFallback className="bg-slate-100 font-bold text-slate-600">
+                                  {p.full_name?.[0]?.toUpperCase() ?? "W"}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="min-w-0">
+                                <div className="truncate font-semibold text-slate-900">
+                                  {p.full_name}
+                                </div>
+                                <div className="text-[11px] font-mono text-slate-400">
+                                  {p.username ? `@${p.username}` : "Tanpa akun login"}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-slate-600">
+                            <div>{p.phone || "—"}</div>
+                            {p.email && <div className="text-[11px] text-slate-400">{p.email}</div>}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex flex-wrap gap-1">
+                              {p.students.length === 0 ? (
+                                <span className="text-xs text-slate-400">—</span>
+                              ) : (
+                                p.students.map((st) => (
+                                  <Badge
+                                    key={st.id}
+                                    variant="outline"
+                                    className="rounded-full text-[10px] font-medium"
+                                  >
+                                    {st.full_name} ({st.nis})
+                                  </Badge>
+                                ))
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
+                            {p.deleted_at ? tanggal(p.deleted_at) : "—"}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2.5 rounded-lg text-[11px] gap-1 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                              onClick={() =>
+                                setRestoreTarget({
+                                  type: "parent",
+                                  id: p.id,
+                                  label: p.full_name,
+                                })
+                              }
+                            >
+                              <ArchiveRestore className="h-3 w-3" />
+                              <span>Pulihkan</span>
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="divide-y divide-slate-100 md:hidden">
+                {parentPending ? (
+                  Array.from({ length: 4 }).map((_, idx) => (
+                    <div key={idx} className="p-4 h-24 animate-pulse bg-slate-50/50" />
+                  ))
+                ) : shownParents.length === 0 ? (
+                  <div className="p-6">
+                    <EmptyState
+                      icon={UserCheck}
+                      title="Belum ada orang tua yang diarsipkan"
+                      description="Hanya orang tua yang terhubung ke santri berkuitansi sah/dibatalkan yang masuk ke sini."
+                    />
+                  </div>
+                ) : (
+                  shownParents.map((p) => (
+                    <div key={p.id} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 truncate">{p.full_name}</div>
+                          <div className="text-xs font-mono text-slate-500">
+                            {p.username ? `@${p.username}` : "Tanpa akun"} · {p.phone || "—"}
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="text-[10px] shrink-0">
+                          {p.deleted_at ? tanggal(p.deleted_at) : "Diarsipkan"}
+                        </Badge>
+                      </div>
+                      {p.students.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {p.students.map((st) => (
+                            <Badge key={st.id} variant="outline" className="rounded-full text-[10px]">
+                              {st.full_name} ({st.nis})
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 w-full rounded-xl text-xs gap-1.5 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                        onClick={() =>
+                          setRestoreTarget({
+                            type: "parent",
+                            id: p.id,
+                            label: p.full_name,
+                          })
+                        }
+                      >
+                        <ArchiveRestore className="h-3.5 w-3.5" />
+                        <span>Pulihkan Orang Tua</span>
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {!parentPending && filteredParents.length > PAGE_SIZE && (
+                <PaginationControls
+                  page={page}
+                  totalPages={parentTotalPages}
+                  onPageChange={setPage}
+                />
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="overflow-hidden rounded-2xl border-slate-100 bg-white shadow-sm">
+            <CardContent className="p-0">
+              {/* Desktop Table */}
+              <div className="hidden md:block">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Santri &amp; Kuitansi</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Tagihan</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Nominal &amp; Metode</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Alasan Pembatalan</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">Dibatalkan</th>
+                      <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {voidedPending ? (
+                      Array.from({ length: 4 }).map((_, idx) => (
+                        <tr key={idx} className="animate-pulse">
+                          <td colSpan={6} className="py-4 px-4 h-14 bg-slate-50/50" />
+                        </tr>
+                      ))
+                    ) : voidedRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-12">
+                          <EmptyState
+                            icon={Ban}
+                            title="Belum ada pembayaran yang dibatalkan"
+                            description="Pembayaran terkonfirmasi yang dibatalkan (void) akan tersimpan di sini untuk jejak audit dan dapat dipulihkan kembali statusnya."
+                          />
+                        </td>
+                      </tr>
+                    ) : (
+                      voidedRows.map((p) => (
+                        <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-slate-900">
+                              {p.student_name ?? "—"}
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-500">
+                              {p.receipt_number && (
+                                <span className="line-through text-slate-400">
+                                  {p.receipt_number}
+                                </span>
+                              )}
+                              {p.student_nis && <span>· NIS {p.student_nis}</span>}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-slate-700">
+                            {p.invoice_title ?? "—"}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-mono text-xs font-bold text-slate-900">
+                              {rupiah(p.amount + p.infaq_amount)}
+                            </div>
+                            <div className="mt-1 flex items-center gap-1.5">
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  "text-[10px] uppercase font-mono px-2 py-0 rounded-full",
+                                  paymentChannelBadgeClass(p.method),
+                                )}
+                              >
+                                {paymentChannelShortLabel(p.method)}
+                              </Badge>
+                              {p.infaq_amount > 0 && (
+                                <span className="text-[10px] text-slate-500">
+                                  (Infaq {rupiah(p.infaq_amount)})
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-slate-600 max-w-[220px]">
+                            {p.void_reason || "—"}
+                          </td>
+                          <td className="py-3 px-4 text-xs text-muted-foreground whitespace-nowrap">
+                            {p.voided_at ? tanggalJam(p.voided_at) : tanggalJam(p.created_at)}
+                          </td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2.5 rounded-lg text-[11px] gap-1 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                              onClick={() =>
+                                setRestoreTarget({
+                                  type: "payment",
+                                  id: p.id,
+                                  label: p.receipt_number ?? p.student_name ?? p.id,
+                                })
+                              }
+                            >
+                              <ArchiveRestore className="h-3 w-3" />
+                              <span>Pulihkan Status</span>
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="divide-y divide-slate-100 md:hidden">
+                {voidedPending ? (
+                  Array.from({ length: 4 }).map((_, idx) => (
+                    <div key={idx} className="p-4 h-24 animate-pulse bg-slate-50/50" />
+                  ))
+                ) : voidedRows.length === 0 ? (
+                  <div className="p-6">
+                    <EmptyState
+                      icon={Ban}
+                      title="Belum ada pembayaran yang dibatalkan"
+                      description="Transaksi yang dibatalkan akan tersimpan di sini dan dapat dipulihkan statusnya."
+                    />
+                  </div>
+                ) : (
+                  voidedRows.map((p) => (
+                    <div key={p.id} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 truncate">
+                            {p.student_name ?? "—"}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500">
+                            {p.receipt_number ? (
+                              <span className="line-through text-slate-400">
+                                {p.receipt_number}
+                              </span>
+                            ) : (
+                              `#${p.id.slice(0, 8)}`
+                            )}
+                            {p.student_nis ? ` · NIS ${p.student_nis}` : ""}
+                          </div>
+                        </div>
+                        <PaymentStatusBadge status="cancelled" label="Dibatalkan" />
+                      </div>
+                      <div className="rounded-xl bg-slate-50 p-2.5 text-xs space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-600 truncate">
+                            {p.invoice_title ?? "—"}
+                          </span>
+                          <span className="font-mono font-bold text-slate-900 shrink-0">
+                            {rupiah(p.amount + p.infaq_amount)}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-rose-danger">
+                          Alasan: {p.void_reason || "—"}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {p.voided_at ? tanggalJam(p.voided_at) : tanggalJam(p.created_at)}
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 w-full rounded-xl text-xs gap-1.5 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                        onClick={() =>
+                          setRestoreTarget({
+                            type: "payment",
+                            id: p.id,
+                            label: p.receipt_number ?? p.student_name ?? p.id,
+                          })
+                        }
+                      >
+                        <ArchiveRestore className="h-3.5 w-3.5" />
+                        <span>Pulihkan Status</span>
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {!voidedPending && voidedRows.length > 0 && (
+                <PaginationControls
+                  page={page}
+                  totalPages={voidedTotalPages}
                   onPageChange={setPage}
                 />
               )}
@@ -846,7 +1377,7 @@ function ArsipPage() {
                         <span className="text-slate-400">{tanggalJam(p.created_at)}</span>
                       </div>
                     </div>
-                    {p.receipt_number && (
+                    {p.receipt_number && p.status === "confirmed" ? (
                       <Link to="/kuitansi/$nomor" params={{ nomor: p.receipt_number }}>
                         <Button
                           type="button"
@@ -858,7 +1389,11 @@ function ArsipPage() {
                           <span className="font-mono">{p.receipt_number}</span>
                         </Button>
                       </Link>
-                    )}
+                    ) : p.receipt_number ? (
+                      <span className="font-mono text-[11px] text-slate-400 line-through">
+                        {p.receipt_number}
+                      </span>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -983,7 +1518,7 @@ function ArsipPage() {
                           {tanggalJam(p.created_at)}
                         </p>
                       </div>
-                      {p.receipt_number && (
+                      {p.receipt_number && p.status === "confirmed" ? (
                         <Link to="/kuitansi/$nomor" params={{ nomor: p.receipt_number }}>
                           <Button
                             type="button"
@@ -995,7 +1530,11 @@ function ArsipPage() {
                             <span className="font-mono">{p.receipt_number}</span>
                           </Button>
                         </Link>
-                      )}
+                      ) : p.receipt_number ? (
+                        <span className="font-mono text-[11px] text-slate-400 line-through">
+                          {p.receipt_number}
+                        </span>
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -1009,19 +1548,9 @@ function ArsipPage() {
       <ConfirmDialog
         isOpen={restoreTarget !== null}
         onClose={() => setRestoreTarget(null)}
-        onConfirm={() =>
-          restoreTarget && restoreMut.mutate({ type: restoreTarget.type, id: restoreTarget.id })
-        }
-        title={
-          restoreTarget?.type === "invoice"
-            ? "Pulihkan Tagihan dari Arsip?"
-            : "Pulihkan Siswa dari Arsip?"
-        }
-        message={
-          restoreTarget?.type === "invoice"
-            ? `Tagihan "${restoreTarget.label}" akan dikembalikan ke halaman Tagihan aktif.`
-            : `Data siswa "${restoreTarget?.label}" akan dikembalikan ke daftar Siswa aktif.`
-        }
+        onConfirm={() => restoreTarget && restoreMut.mutate(restoreTarget)}
+        title={restoreTarget ? confirmCopy[restoreTarget.type].title : "Pulihkan Data?"}
+        message={restoreTarget ? confirmCopy[restoreTarget.type].message : ""}
         confirmLabel="Pulihkan"
         loading={restoreMut.isPending}
       />

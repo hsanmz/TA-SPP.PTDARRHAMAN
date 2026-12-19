@@ -26,7 +26,13 @@ import {
   optionalPhoneSchema,
   usernameSchema,
 } from "@/lib/backend/validation-schema";
-import { MAX_EMAIL, isValidPhone, normalizePhone, USERNAME_MAX } from "@/lib/validation";
+import {
+  MAX_EMAIL,
+  isValidPhone,
+  normalizePhone,
+  USERNAME_MAX,
+  USERNAME_MIN,
+} from "@/lib/validation";
 import type { AppRole } from "../../drizzle/schema";
 
 export type { AuthUser } from "@/lib/backend/auth";
@@ -35,8 +41,13 @@ export interface CredentialResponse {
   ok: true;
   username: string;
   delivery: DeliveryResult;
-  /** Hanya diisi jika pengiriman otomatis gagal, agar admin bisa meneruskan manual. */
   tempPassword?: string;
+  saved?: {
+    full_name: string;
+    phone: string | null;
+    email: string | null;
+    role: "admin";
+  };
 }
 
 export const toAuthEmail = (username: string) => `${username.toLowerCase()}@local.app`;
@@ -108,10 +119,33 @@ export const logout = createServerFn({ method: "POST" }).handler(async () => {
   return { ok: true };
 });
 
+function adminUsernameBase(fullName: string): string {
+  const base = fullName
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/[._]{2,}/g, ".")
+    .replace(/^[._]+|[._]+$/g, "")
+    .slice(0, 24);
+  if (base.length >= USERNAME_MIN) return base;
+  return `admin.${Date.now().toString(36).slice(-5)}`;
+}
+
+async function uniqueAdminUsername(base: string): Promise<string> {
+  let candidate = base.slice(0, USERNAME_MAX);
+  let counter = 1;
+  while (await usernameTaken(candidate)) {
+    const suffix = String(counter++);
+    candidate = `${base.slice(0, USERNAME_MAX - suffix.length - 1)}.${suffix}`;
+  }
+  return candidate;
+}
+
 export const createAdminUser = createServerFn({ method: "POST" })
   .validator(
     z.object({
-      username: usernameSchema,
+      username: usernameSchema.optional().nullable(),
       full_name: nameSchema,
       phone: optionalPhoneSchema,
       email: optionalEmailSchema,
@@ -119,8 +153,12 @@ export const createAdminUser = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<CredentialResponse> => {
     await requireSuperadmin();
-    const username = data.username.toLowerCase();
-    if (await usernameTaken(username)) throw new Error("Username sudah dipakai.");
+    const username = data.username?.trim()
+      ? data.username.trim().toLowerCase()
+      : await uniqueAdminUsername(adminUsernameBase(data.full_name));
+    if (data.username?.trim() && (await usernameTaken(username))) {
+      throw new Error("Username sudah dipakai.");
+    }
 
     const password = generateTempPassword();
     const inserted = await db
@@ -152,7 +190,13 @@ export const createAdminUser = createServerFn({ method: "POST" })
       ok: true,
       username,
       delivery,
-      ...(delivery.sent ? {} : { tempPassword: password }),
+      tempPassword: password,
+      saved: {
+        full_name: newUser.full_name,
+        phone: newUser.phone,
+        email: newUser.email,
+        role: "admin",
+      },
     };
   });
 
@@ -197,7 +241,7 @@ export const resetAdminPassword = createServerFn({ method: "POST" })
       ok: true,
       username: target.username,
       delivery,
-      ...(delivery.sent ? {} : { tempPassword: password }),
+      tempPassword: password,
     };
   });
 
@@ -257,6 +301,15 @@ export const updateProfile = createServerFn({ method: "POST" })
     }
 
     await db.update(users).set(updates).where(eq(users.id, user.id));
+    if (data.full_name || data.email !== undefined || data.phone !== undefined) {
+      const parentUpdates: Record<string, unknown> = {};
+      if (data.full_name) parentUpdates["full_name"] = data.full_name.trim();
+      if (data.email !== undefined) parentUpdates["email"] = data.email?.trim() || null;
+      if (data.phone !== undefined) {
+        parentUpdates["phone"] = data.phone?.trim() ? normalizePhone(data.phone) : "";
+      }
+      await db.update(parents).set(parentUpdates).where(eq(parents.user_id, user.id));
+    }
     if (data.new_password) {
       await destroyOtherSessions(user.id, getTokenFromRequest());
     }

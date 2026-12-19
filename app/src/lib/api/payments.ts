@@ -177,9 +177,11 @@ export const listPayments = createServerFn({ method: "POST" })
           student_name: students.full_name,
           student_nis: students.nis,
           student_class: students.class_name,
+          invoice_title: invoices.title,
         })
         .from(payments)
         .leftJoin(students, eq(payments.student_id, students.id))
+        .leftJoin(invoices, eq(payments.invoice_id, invoices.id))
         .where(conditions)
         .orderBy(desc(payments.created_at))
         .limit(data.pageSize)
@@ -606,6 +608,65 @@ export const voidPayment = createServerFn({ method: "POST" })
         throw new Error("Hanya pembayaran terkonfirmasi yang bisa dibatalkan.");
       }
       await recalcInvoice(invoiceId, tx);
+    });
+
+    return { ok: true };
+  });
+
+export const restoreVoidedPayment = createServerFn({ method: "POST" })
+  .validator(z.object({ paymentId: z.string().min(1) }))
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const payment = await db.select().from(payments).where(eq(payments.id, data.paymentId)).get();
+    if (!payment || payment.deleted_at) throw new Error("Pembayaran tidak ditemukan.");
+    if (payment.status !== "voided") {
+      throw new Error("Hanya pembayaran yang dibatalkan yang bisa dipulihkan.");
+    }
+    if (!payment.invoice_id) throw new Error("Pembayaran tanpa tagihan tidak bisa dipulihkan.");
+
+    const invoice = await db.select().from(invoices).where(eq(invoices.id, payment.invoice_id)).get();
+    if (!invoice || invoice.deleted_at) {
+      throw new Error("Pulihkan tagihan terkait dari Arsip terlebih dahulu.");
+    }
+    if (invoice.status === "cancelled") {
+      throw new Error("Tagihan terkait berstatus dibatalkan sehingga pembayaran tidak bisa dipulihkan.");
+    }
+
+    const confirmedRow = await db
+      .select({ total: sql<number>`coalesce(sum(${payments.amount}), 0)` })
+      .from(payments)
+      .where(
+        and(
+          eq(payments.invoice_id, invoice.id),
+          eq(payments.status, "confirmed"),
+          isNull(payments.deleted_at),
+        ),
+      )
+      .get();
+    const currentPaid = confirmedRow?.total ?? 0;
+    const sisa = invoice.amount - currentPaid;
+    if (payment.amount > sisa) {
+      throw new Error(
+        `Nominal melebihi sisa tagihan saat ini (${formatRp(sisa)}). Pastikan tidak terjadi pembayaran ganda.`,
+      );
+    }
+
+    await withTransaction(async (tx) => {
+      const updated = await tx
+        .update(payments)
+        .set({
+          status: "confirmed",
+          voided_at: null,
+          voided_by: null,
+          void_reason: null,
+        })
+        .where(and(eq(payments.id, payment.id), eq(payments.status, "voided")))
+        .returning();
+
+      if (updated.length === 0) {
+        throw new Error("Hanya pembayaran yang dibatalkan yang bisa dipulihkan.");
+      }
+      await recalcInvoice(invoice.id, tx);
     });
 
     return { ok: true };

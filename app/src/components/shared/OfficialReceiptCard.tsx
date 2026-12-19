@@ -141,54 +141,55 @@ export default function OfficialReceiptCard({
           className="pointer-events-none absolute inset-0 z-0 flex select-none items-center justify-center"
         >
           <img
-            src={BRAND_ASSETS.faviconUrl}
+            src={BRAND_ASSETS.logoUrl}
             alt=""
-            className="h-52 w-52 object-contain opacity-[0.055] grayscale-[15%] sm:h-64 sm:w-64 print:h-64 print:w-64 print:opacity-[0.06]"
+            className="h-auto w-[82%] max-w-[288px] object-contain opacity-[0.055] grayscale-[10%] md:w-96 md:max-w-none md:opacity-[0.06] print:w-96 print:max-w-none print:opacity-[0.065]"
           />
         </div>
       )}
 
-      <div className="relative z-10 flex flex-1 flex-col justify-between p-5 sm:p-6 print:px-[9mm] print:py-[6.5mm]">
+      <div className="relative z-10 flex flex-1 flex-col justify-between p-3.5 sm:p-5 md:p-6 print:px-[9mm] print:py-[6.5mm]">
         {/* Kop Lembaga & Nomor Kuitansi */}
         <header>
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start print:flex-row print:items-start">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2 md:flex md:flex-row md:items-center md:justify-between md:gap-3 print:flex print:flex-row print:items-center print:justify-between print:gap-3">
+            {/* Identitas Lembaga: di mobile logo di baris 1 kiri & subline penuh di baris 2; di desktop/print kembali 1 blok kiri */}
+            <div className="contents md:block md:min-w-0 md:text-left print:block print:min-w-0 print:text-left">
               <img
-                src={BRAND_ASSETS.faviconUrl}
+                src={BRAND_ASSETS.logoUrl}
                 alt={schoolName}
-                className="h-11 w-11 shrink-0 object-contain sm:h-12 sm:w-12"
+                className="col-start-1 row-start-1 h-10 w-auto max-w-full justify-self-start object-contain object-left sm:h-12 md:h-16 print:h-16"
               />
-              <div className="min-w-0">
-                <p dir="rtl" className="font-arabic text-[11px] leading-none text-[#1A6B47]/80">
-                  بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-                </p>
-                <h1 className="mt-1 font-brand text-[15px] font-bold leading-snug tracking-tight text-emerald-950 sm:text-[17px]">
-                  {schoolName}
-                </h1>
-                <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-slate-500 sm:text-[11px]">
-                  {schoolSubline}
-                </p>
-              </div>
+              <h1 className="sr-only">{schoolName}</h1>
+              <p className="col-span-2 row-start-2 line-clamp-2 text-left text-[10px] leading-snug text-slate-500 sm:text-[10.5px] md:mt-1 md:text-[11px] print:mt-1 print:text-[11px]">
+                {schoolSubline}
+              </p>
             </div>
 
-            <div className="flex shrink-0 flex-row items-center justify-between gap-2 border-t border-slate-100 pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0 print:flex-col print:items-end print:border-t-0 print:pt-0">
-              <div className="sm:text-right print:text-right">
-                <p className="font-brand text-lg font-bold uppercase tracking-[0.2em] text-[#1A6B47] leading-none sm:text-xl">
+            {/* Judul Kuitansi & Metadata: di mobile judul di baris 1 kanan & no/status di baris 3; di desktop/print kembali 1 blok kanan */}
+            <div className="contents md:flex md:shrink-0 md:flex-col md:items-end print:flex print:shrink-0 print:flex-col print:items-end">
+              <div className="col-start-2 row-start-1 justify-self-end text-right">
+                <p
+                  dir="rtl"
+                  className="font-arabic text-[10px] leading-none text-[#1A6B47]/80 sm:text-[10.5px] md:text-[11px] print:text-[11px]"
+                >
+                  بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                </p>
+                <p className="mt-0.5 font-brand text-[15px] font-bold uppercase leading-none tracking-[0.14em] text-[#1A6B47] sm:text-base sm:tracking-[0.16em] md:mt-1 md:text-xl md:tracking-[0.2em] print:mt-1 print:text-xl print:tracking-[0.2em]">
                   Kuitansi
                 </p>
-                <p className="mt-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                <p className="mt-0.5 text-[8.5px] font-semibold uppercase tracking-[0.1em] text-slate-400 sm:text-[9px] md:text-[9.5px] md:tracking-[0.14em] print:text-[9.5px] print:tracking-[0.14em]">
                   Bukti Pembayaran Resmi
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-1.5">
-                <span className="rounded border border-[#D4A853]/45 bg-[#F7F5F0] px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800">
+              <div className="col-span-2 row-start-3 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-2 md:mt-1 md:justify-end md:border-t-0 md:pt-0 print:mt-1 print:justify-end print:border-t-0 print:pt-0">
+                <span className="max-w-full rounded border border-[#D4A853]/45 bg-[#F7F5F0] px-2 py-0.5 font-mono text-[10px] font-semibold tracking-tight text-slate-800 whitespace-nowrap sm:text-[10.5px] md:text-[11px] md:tracking-normal print:text-[11px] print:tracking-normal">
                   No. {receipt.receipt_no}
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-wide ${statusClasses}`}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-bold tracking-wide whitespace-nowrap md:text-[10px] print:text-[10px] ${statusClasses}`}
                 >
-                  <CheckCircle className="h-2.5 w-2.5" />
+                  <CheckCircle className="h-2.5 w-2.5 shrink-0" />
                   {statusLabel}
                 </span>
               </div>
@@ -196,7 +197,7 @@ export default function OfficialReceiptCard({
           </div>
 
           {/* Garis Ganda Kop Resmi */}
-          <div className="mt-3 border-t-[1.5px] border-[#1A6B47] pt-[2px]">
+          <div className="mt-2.5 border-t-[1.5px] border-[#1A6B47] pt-[2px] md:mt-3 print:mt-3">
             <div className="border-t border-[#D4A853]/75" />
           </div>
         </header>
@@ -204,54 +205,56 @@ export default function OfficialReceiptCard({
         {/* Isi Kuitansi Klasik Indonesia */}
         <section
           aria-label="Rincian Kuitansi"
-          className="my-3.5 space-y-2.5 text-[13px] sm:my-4 sm:space-y-2.5 print:my-3 print:space-y-2 print:text-[12.5px]"
+          className="my-3 space-y-2.5 text-[12.5px] sm:my-3.5 md:my-4 md:text-[13px] print:my-3 print:space-y-2 print:text-[12.5px]"
         >
           {/* Sudah Terima Dari */}
-          <div className="grid grid-cols-1 gap-x-2 gap-y-0.5 border-b border-dotted border-slate-200 pb-2 sm:grid-cols-[148px_10px_1fr] sm:items-baseline print:grid-cols-[144px_10px_1fr]">
-            <span className="text-xs font-medium text-slate-500 sm:text-[12.5px]">
+          <div className="grid grid-cols-1 gap-x-2 gap-y-0.5 border-b border-dotted border-slate-200 pb-2 sm:grid-cols-[132px_10px_1fr] sm:items-baseline md:grid-cols-[148px_10px_1fr] print:grid-cols-[144px_10px_1fr]">
+            <span className="text-[11px] font-medium text-slate-500 sm:text-[12px] md:text-[12.5px] print:text-[12.5px]">
               Sudah terima dari
             </span>
             <span className="hidden text-slate-400 sm:inline print:inline">:</span>
-            <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-semibold text-slate-900">{receipt.applicant_name}</span>
+            <div className="min-w-0 break-words md:flex md:flex-wrap md:items-baseline md:gap-x-2 md:gap-y-0.5 print:flex print:flex-wrap print:items-baseline print:gap-x-2 print:gap-y-0.5">
+              <span className="font-semibold leading-snug text-slate-900">
+                {receipt.applicant_name}
+              </span>
               {(receipt.registration_number || receipt.student_class) && (
-                <span className="text-xs text-slate-500">
-                  (
+                <span className="block text-[11px] text-slate-500 sm:mt-0.5 md:mt-0 md:inline md:text-xs print:mt-0 print:inline print:text-xs">
+                  <span className="hidden md:inline print:inline">(</span>
                   {[
                     receipt.registration_number,
                     receipt.student_class ? `Kelas ${receipt.student_class}` : null,
                   ]
                     .filter(Boolean)
                     .join(" · ")}
-                  )
+                  <span className="hidden md:inline print:inline">)</span>
                 </span>
               )}
             </div>
           </div>
 
           {/* Uang Sejumlah (Terbilang) */}
-          <div className="grid grid-cols-1 gap-x-2 gap-y-1 sm:grid-cols-[148px_10px_1fr] sm:items-center print:grid-cols-[144px_10px_1fr]">
-            <span className="text-xs font-medium text-slate-500 sm:text-[12.5px]">
+          <div className="grid grid-cols-1 gap-x-2 gap-y-1 border-b border-dotted border-slate-200 pb-2.5 sm:grid-cols-[132px_10px_1fr] sm:items-center md:grid-cols-[148px_10px_1fr] md:border-b-0 md:pb-0 print:grid-cols-[144px_10px_1fr] print:border-b-0 print:pb-0">
+            <span className="text-[11px] font-medium text-slate-500 sm:text-[12px] md:text-[12.5px] print:text-[12.5px]">
               Uang sejumlah
             </span>
             <span className="hidden text-slate-400 sm:inline print:inline">:</span>
-            <div className="rounded-md border-l-[3px] border-[#D4A853] bg-[#F7F5F0]/90 px-3 py-1.5 font-brand text-[13px] font-semibold italic leading-snug text-slate-800 print:py-1">
+            <div className="min-w-0 break-words rounded-md border-l-[3px] border-[#D4A853] bg-[#F7F5F0]/90 px-2.5 py-1.5 font-brand text-[12.5px] font-semibold italic leading-snug text-slate-800 md:px-3 md:text-[13px] print:px-3 print:py-1 print:text-[13px]">
               # {terbilangText} #
             </div>
           </div>
 
           {/* Untuk Pembayaran */}
-          <div className="grid grid-cols-1 gap-x-2 gap-y-0.5 border-b border-dotted border-slate-200 pb-2 sm:grid-cols-[148px_10px_1fr] sm:items-baseline print:grid-cols-[144px_10px_1fr]">
-            <span className="text-xs font-medium text-slate-500 sm:text-[12.5px]">
+          <div className="grid grid-cols-1 gap-x-2 gap-y-0.5 border-b border-dotted border-slate-200 pb-2 sm:grid-cols-[132px_10px_1fr] sm:items-baseline md:grid-cols-[148px_10px_1fr] print:grid-cols-[144px_10px_1fr]">
+            <span className="text-[11px] font-medium text-slate-500 sm:text-[12px] md:text-[12.5px] print:text-[12.5px]">
               Untuk pembayaran
             </span>
             <span className="hidden text-slate-400 sm:inline print:inline">:</span>
-            <div className="min-w-0">
-              <p className="font-semibold text-slate-900">{docTitle}</p>
+            <div className="min-w-0 break-words">
+              <p className="font-semibold leading-snug text-slate-900">{docTitle}</p>
               {(infaqAmount > 0 ||
                 (remainingAfter != null && remainingAfter > 0) ||
                 receipt.note) && (
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-slate-600">
+                <div className="mt-1 flex flex-col gap-0.5 text-[11px] text-slate-600 sm:mt-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 md:text-[11.5px] print:mt-0.5 print:flex-row print:flex-wrap print:items-center print:gap-x-3 print:text-[11.5px]">
                   {infaqAmount > 0 && baseAmount > 0 && (
                     <span>
                       Tagihan:{" "}
@@ -281,32 +284,34 @@ export default function OfficialReceiptCard({
           </div>
 
           {/* Metode & Waktu Pembayaran */}
-          <div className="grid grid-cols-1 gap-x-2 gap-y-0.5 border-b border-dotted border-slate-200 pb-2 sm:grid-cols-[148px_10px_1fr] sm:items-baseline print:grid-cols-[144px_10px_1fr]">
-            <span className="text-xs font-medium text-slate-500 sm:text-[12.5px]">
+          <div className="grid grid-cols-1 gap-x-2 gap-y-0.5 border-b border-dotted border-slate-200 pb-2 sm:grid-cols-[132px_10px_1fr] sm:items-baseline md:grid-cols-[148px_10px_1fr] print:grid-cols-[144px_10px_1fr]">
+            <span className="text-[11px] font-medium text-slate-500 sm:text-[12px] md:text-[12.5px] print:text-[12.5px]">
               Metode &amp; tanggal
             </span>
             <span className="hidden text-slate-400 sm:inline print:inline">:</span>
-            <p className="text-slate-700">
+            <p className="flex flex-col gap-0.5 text-slate-700 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-1.5 print:flex-row print:flex-wrap print:items-center print:gap-x-1.5">
               <span className="font-medium text-slate-900">
                 {paymentChannelReceiptLabel(receipt.payment_method)}
               </span>
-              <span className="mx-1.5 text-slate-300">·</span>
-              <span>{payDateStr}</span>
+              <span className="hidden text-slate-300 sm:inline print:inline">·</span>
+              <span className="text-[11.5px] text-slate-600 sm:text-inherit md:text-[13px] print:text-[12.5px]">
+                {payDateStr}
+              </span>
             </p>
           </div>
         </section>
 
         {/* Bawah: Kotak Nominal, QR Verifikasi, dan Pengesahan Bendahara */}
         <footer className="border-t border-slate-200/80 pt-3">
-          <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[1.15fr_auto_1fr] sm:gap-5 print:grid-cols-[1.15fr_auto_1fr] print:gap-5">
+          <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-[1.15fr_auto_1fr] md:gap-5 print:grid-cols-[1.15fr_auto_1fr] print:gap-5">
             {/* Kotak Jumlah Nominal */}
-            <div>
+            <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1A6B47]">
                 Jumlah Diterima
               </p>
-              <div className="mt-1 inline-flex w-full min-w-[180px] items-baseline justify-between gap-2 rounded-lg border border-emerald-900/20 bg-gradient-to-br from-[#F7F5F0] to-emerald-50/40 px-3.5 py-2 sm:w-auto">
-                <span className="text-xs font-semibold text-emerald-800">Rp</span>
-                <span className="font-mono text-xl font-extrabold tracking-tight text-emerald-950 num sm:text-2xl">
+              <div className="mt-1 flex w-full min-w-0 items-baseline justify-between gap-2 rounded-lg border border-emerald-900/20 bg-gradient-to-br from-[#F7F5F0] to-emerald-50/40 px-3.5 py-2.5 md:inline-flex md:w-auto md:min-w-[180px] md:py-2 print:inline-flex print:w-auto print:min-w-[180px] print:py-2">
+                <span className="shrink-0 text-xs font-semibold text-emerald-800">Rp</span>
+                <span className="whitespace-nowrap font-mono text-[22px] font-extrabold leading-none tracking-tight text-emerald-950 num md:text-2xl md:leading-8 print:text-2xl print:leading-8">
                   {formatNum(receipt.amount)}
                   <span className="text-sm font-semibold text-emerald-800/70">,-</span>
                 </span>
@@ -316,53 +321,55 @@ export default function OfficialReceiptCard({
               </p>
             </div>
 
-            {/* QR Code Verifikasi Digital */}
-            <div className="flex items-center gap-2.5 sm:flex-col sm:items-center sm:gap-1 sm:text-center print:flex-col print:items-center print:gap-1 print:text-center">
-              {verifyUrl ? (
-                <a
-                  href={verifyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 rounded-lg transition-transform hover:scale-[1.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A6B47] focus-visible:ring-offset-2"
-                  title="Pindai atau klik untuk verifikasi keaslian kuitansi"
-                >
-                  <ReceiptQrCode
-                    value={verifyUrl}
-                    size={68}
-                    className="rounded-lg p-1.5 ring-slate-200/90"
-                  />
-                </a>
-              ) : (
-                <div className="shrink-0 rounded-lg bg-slate-900 p-2 text-white">
-                  <QrCode className="h-10 w-10" />
-                </div>
-              )}
-              <div className="sm:text-center print:text-center">
-                <p className="text-[9.5px] font-semibold uppercase tracking-wider text-slate-500">
+            {/* Mobile: QR & Pengesahan berdampingan rapi dalam 1 panel; Desktop/Print: 2 kolom terpisah identik */}
+            <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5 rounded-xl border border-slate-200/80 bg-[#F7F5F0]/50 p-2.5 sm:gap-4 sm:p-3.5 md:contents print:contents">
+              {/* QR Code Verifikasi Digital */}
+              <div className="flex shrink-0 flex-col items-center gap-1 text-center">
+                {verifyUrl ? (
+                  <a
+                    href={verifyUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 rounded-lg transition-transform hover:scale-[1.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A6B47] focus-visible:ring-offset-2"
+                    title="Pindai atau klik untuk verifikasi keaslian kuitansi"
+                  >
+                    <ReceiptQrCode
+                      value={verifyUrl}
+                      size={66}
+                      className="rounded-lg p-1 ring-slate-200/90 md:p-1.5 print:p-1.5"
+                    />
+                  </a>
+                ) : (
+                  <div className="shrink-0 rounded-lg bg-slate-900 p-2 text-white">
+                    <QrCode className="h-10 w-10" />
+                  </div>
+                )}
+                <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500 md:text-[9.5px] print:text-[9.5px]">
                   Verifikasi QR
                 </p>
-                <p className="text-[9px] text-slate-400 sm:hidden print:hidden">
-                  Pindai untuk cek keaslian kuitansi
+              </div>
+
+              {/* Pengesahan / Bagian Keuangan */}
+              <div className="flex min-w-0 flex-col items-end text-right">
+                <p className="text-[10.5px] leading-snug text-slate-600 md:text-[11px] print:text-[11px]">
+                  {shortDateStr}
+                </p>
+                <p className="text-[10.5px] font-medium leading-snug text-slate-700 md:text-[11px] print:text-[11px]">
+                  Bagian Keuangan,
+                </p>
+
+                <div className="my-1.5 inline-flex max-w-full items-center gap-1 rounded-full border border-emerald-700/30 bg-emerald-50/80 px-2 py-0.5 text-[8.5px] font-bold uppercase tracking-[0.06em] whitespace-nowrap text-[#1A6B47] sm:text-[9px] md:my-2 md:px-2.5 md:text-[9.5px] md:tracking-wider print:my-2 print:px-2.5 print:text-[9.5px] print:tracking-wider">
+                  <ShieldCheck className="h-2.5 w-2.5 shrink-0 md:h-3 md:w-3 print:h-3 print:w-3" />
+                  <span>Terverifikasi Digital</span>
+                </div>
+
+                <p className="w-full max-w-full break-words border-b border-slate-300 pb-0.5 text-[11px] font-bold leading-snug text-slate-900 sm:w-auto sm:min-w-[140px] sm:text-[11.5px] md:min-w-[150px] md:text-xs print:w-auto print:min-w-[150px] print:text-xs">
+                  {receipt.confirmed_by_name || "Bendahara Ar-Rahman"}
+                </p>
+                <p className="mt-0.5 text-[9px] leading-tight text-slate-400 md:text-[9.5px] print:text-[9.5px]">
+                  Dokumen sah tanpa tanda tangan basah
                 </p>
               </div>
-            </div>
-
-            {/* Pengesahan / Bagian Keuangan */}
-            <div className="flex flex-col sm:items-end sm:text-right print:items-end print:text-right">
-              <p className="text-[11px] text-slate-600">{shortDateStr}</p>
-              <p className="text-[11px] font-medium text-slate-700">Bagian Keuangan,</p>
-
-              <div className="my-2 inline-flex w-fit items-center gap-1 rounded-full border border-emerald-700/30 bg-emerald-50/80 px-2.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#1A6B47]">
-                <ShieldCheck className="h-3 w-3 shrink-0" />
-                <span>Terverifikasi Digital</span>
-              </div>
-
-              <p className="min-w-[150px] border-b border-slate-300 pb-0.5 text-xs font-bold text-slate-900">
-                {receipt.confirmed_by_name || "Bendahara Ar-Rahman"}
-              </p>
-              <p className="mt-0.5 text-[9.5px] text-slate-400">
-                Dokumen sah tanpa tanda tangan basah
-              </p>
             </div>
           </div>
         </footer>

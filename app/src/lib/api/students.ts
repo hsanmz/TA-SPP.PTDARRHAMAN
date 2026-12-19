@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "@/lib/db/client";
+import { db, withTransaction } from "@/lib/db/client";
 import { invoices, payments, students } from "../../../drizzle/schema";
 import { requireAdmin } from "@/lib/backend/auth";
 import { nameSchema, optionalPhoneSchema } from "@/lib/backend/validation-schema";
@@ -171,13 +171,27 @@ export const archiveStudent = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(1) }))
   .handler(async ({ data }) => {
     const user = await requireAdmin();
+    // Soft delete ke arsip hanya jika santri sudah punya kuitansi sah (confirmed) atau transaksi dibatalkan (voided).
     const payRow = await db
       .select({ n: sql<number>`count(*)` })
       .from(payments)
-      .where(eq(payments.student_id, data.id))
+      .where(
+        and(
+          eq(payments.student_id, data.id),
+          isNull(payments.deleted_at),
+          or(
+            and(eq(payments.status, "confirmed"), isNotNull(payments.receipt_number)),
+            eq(payments.status, "voided"),
+          ),
+        ),
+      )
       .get();
     if ((payRow?.n ?? 0) === 0) {
-      await db.delete(students).where(eq(students.id, data.id));
+      await withTransaction(async (tx) => {
+        // Bersihkan pembayaran non-kuitansi (pending/rejected/terhapus) agar tidak terkena FK RESTRICT
+        await tx.delete(payments).where(eq(payments.student_id, data.id));
+        await tx.delete(students).where(eq(students.id, data.id));
+      });
       return { ok: true, deleted: true };
     }
     await db

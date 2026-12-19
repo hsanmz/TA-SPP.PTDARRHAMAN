@@ -169,6 +169,14 @@ function SiswaDetail() {
       void qc.invalidateQueries({ queryKey: ["students"] });
       void qc.invalidateQueries({ queryKey: ["students-min"] });
       void qc.invalidateQueries({ queryKey: ["students-archived"] });
+      void qc.invalidateQueries({ queryKey: ["parents"] });
+      void qc.invalidateQueries({ queryKey: ["parent-students"] });
+      void qc.invalidateQueries({ queryKey: ["invoices"] });
+      void qc.invalidateQueries({ queryKey: ["invoices-archived"] });
+      void qc.invalidateQueries({ queryKey: ["payments"] });
+      void qc.invalidateQueries({ queryKey: ["payments-voided"] });
+      void qc.invalidateQueries({ queryKey: ["beranda-admin"] });
+      void qc.invalidateQueries({ queryKey: ["laporan"] });
       void navigate({ to: res.deleted ? "/siswa" : "/arsip" });
     },
     onError: (e: Error) => {
@@ -645,7 +653,7 @@ function SiswaDetail() {
         onClose={() => setConfirmArchive(false)}
         onConfirm={() => removeStudent.mutate()}
         title="Hapus / Arsipkan Siswa Ini?"
-        message="Jika santri belum memiliki riwayat transaksi pembayaran sama sekali, data akan dihapus permanen. Jika sudah memiliki minimal 1 pembayaran, data akan diarsipkan (soft delete) ke menu Arsip."
+        message="Jika santri belum memiliki kuitansi sah (confirmed) maupun pembayaran dibatalkan (voided), data akan dihapus permanen. Jika sudah ada, data akan diarsipkan (soft delete) ke menu Arsip."
         confirmLabel="Hapus / Arsipkan"
         variant="destructive"
         loading={removeStudent.isPending}

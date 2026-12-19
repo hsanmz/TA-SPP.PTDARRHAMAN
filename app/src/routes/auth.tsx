@@ -23,7 +23,7 @@ export const Route = createFileRoute("/auth")({
   component: LoginPage,
 });
 
-export default function LoginPage() {
+function LoginPage() {
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -63,15 +63,15 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-[var(--bg)] relative overflow-hidden px-4 py-8">
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[var(--accent-subtle)] via-transparent to-[var(--color-gold-subtle)] opacity-60" />
+    <div className="min-h-dvh flex items-center justify-center bg-[var(--bg)] px-4 py-8 relative overflow-hidden">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[var(--color-emerald-subtle)] via-transparent to-[var(--color-gold-subtle)] opacity-60" />
       <div className="pointer-events-none absolute inset-0 bg-pattern-dots opacity-[0.35]" />
-      <div className="pointer-events-none absolute top-20 right-20 w-72 h-72 rounded-full bg-[var(--accent-subtle)] opacity-40 blur-3xl" />
+      <div className="pointer-events-none absolute top-20 right-20 w-72 h-72 rounded-full bg-[var(--color-emerald-subtle)] opacity-40 blur-3xl" />
       <div className="pointer-events-none absolute bottom-20 left-20 w-96 h-96 rounded-full bg-[var(--color-gold-subtle)] opacity-30 blur-3xl" />
 
       <AuthCard
-        title="Selamat Datang"
-        subtitle="payptd"
+        title="PAYPTDARRAHMAN"
+        subtitle="Masukkan akun untuk melanjutkan."
         logoUrl={logoUrl}
         loading={loading}
         success={success}
@@ -82,6 +82,7 @@ export default function LoginPage() {
           requestPasswordReset({ data: { username, contact } })
         }
         submitText="Masuk"
+        forgotText="Lupa username/password?"
       />
     </div>
   );

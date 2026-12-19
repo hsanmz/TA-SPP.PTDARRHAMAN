@@ -133,8 +133,8 @@ Logo, favicon, dan manifest adalah **static asset**, bukan data dinamis. Semuany
 
 | Berkas (`app/public/`) | Ukuran | Dipakai di |
 |---|---|---|
-| `logo.png` | 1280×490 wordmark | `AuthCard` halaman login (`BRAND_ASSETS.logoUrl`) |
-| `brand-mark.png` | 512×512 mark persegi | Tile `BrandMark` sidebar, kop & watermark kuitansi resmi (`BRAND_ASSETS.faviconUrl`) |
+| `logo.png` | 1280×490 wordmark | `AuthCard` halaman login, kop & watermark kuitansi resmi (`BRAND_ASSETS.logoUrl`) |
+| `brand-mark.png` | 512×512 mark persegi | Tile `BrandMark` sidebar & fallback mark (`BRAND_ASSETS.faviconUrl`) |
 | `favicon.ico` | 16/32/48 multi-size | `<link rel="icon">` di `__root.tsx` |
 | `favicon-16x16.png`, `favicon-32x32.png`, `favicon-48x48.png` | PNG | Ikon tab browser |
 | `apple-touch-icon.png` | 180×180, latar ivory | Home screen iOS |
@@ -451,8 +451,8 @@ Kuitansi pembayaran dirancang mengikuti tata letak kuitansi resmi Indonesia dala
 ```
 
 **Elemen Wajib Kuitansi Resmi A5:**
-1. **Kop Lembaga:** Logo pesantren (`/brand-mark.png`), kaligrafi Basmalah (*Amiri font*), nama yayasan/pesantren dan kontak dari `school_settings`, serta garis ganda kop hijau zamrud & emas.
-2. **Watermark Logo Lembaga:** Logo pesantren (`/brand-mark.png`) transparan lembut di latar tengah kuitansi tanpa mengganggu keterbacaan teks.
+1. **Kop Lembaga:** Logo wordmark resmi pesantren (`/logo.png` via `BRAND_ASSETS.logoUrl`), alamat & kontak dari `school_settings`, kaligrafi Basmalah (*Amiri font*), serta garis ganda kop hijau zamrud & emas.
+2. **Watermark Logo Lembaga:** Logo wordmark pesantren (`/logo.png`) transparan lembut di latar tengah kuitansi tanpa mengganggu keterbacaan teks.
 3. **Nomor Kuitansi & Status:** Monospace `KWT-YYYYMMDD-XXXXXX` beserta badge status `LUNAS` atau `CICILAN · SAH`.
 4. **Baris Kuitansi Baku:** *Sudah terima dari*, *Uang sejumlah* (otomatis dalam kalimat `terbilang` bahasa Indonesia), *Untuk pembayaran* (termasuk rincian pokok/infaq, sisa tagihan jika cicilan, dan catatan), serta *Metode & tanggal*.
 5. **Kotak Jumlah, QR Verifikasi & Pengesahan:** Kotak nominal `tabular-nums`, QR Code verifikasi publik, dan blok pengesahan Bagian Keuangan dengan nama petugas yang mengonfirmasi.
@@ -496,10 +496,10 @@ Sistem telah menyelesaikan migrasi desain visual menyeluruh (100% parity) dari r
    - Kartu terpusat dengan lebar ramping dan seimbang (`max-w-[22rem]`, `rounded-2xl`, border tipis elegan, `shadow-xl`).
    - Garis aksen gradasi 1px di bagian atas kartu: `linear-gradient(90deg, #1A6B47, #D4A853)`.
    - Logo wordmark statis via `BRAND_ASSETS.logoUrl` (`/logo.png`).
-   - Judul *"Selamat Datang"* (`DM Sans`) dan subjudul *"payptd"*.
-   - Input field berikon: `User` untuk Email / Username, `Lock` untuk Kata Sandi, dan tombol switch `Eye`/`EyeOff` untuk melihat sandi.
+   - Judul *"PAYPTDARRAHMAN"* (`DM Sans`) dan subjudul *"Masukkan akun untuk melanjutkan."*.
+   - Input field berikon: `User` untuk Username, `Lock` untuk Kata Sandi, dan tombol switch `Eye`/`EyeOff` untuk melihat sandi.
    - Tombol submit *"Masuk"* dengan spinner status memproses beranimasi, serta feedback status error responsif.
-   - Tidak ada tautan pemulihan mandiri (*lupa password*) di kartu login. Pemulihan akun dilakukan administrator, sedangkan pengguna yang sudah login mengganti sandi di halaman Profil.
+   - Tautan *"Lupa username/password?"* di bawah tombol *"Masuk"* yang menggeser (*slide*) kartu secara horizontal ke panel **Pulihkan akun** (`grid-template-rows: 0fr / 1fr` agar tinggi kartu mengikuti panel aktif dan tidak menyisakan ruang kosong di bawah panel login). Pemulihan akun memverifikasi username serta nomor WhatsApp/email terdaftar untuk mengirimkan kata sandi sementara otomatis.
 
 ### 11.2. Halaman Profil Terpadu (`/profil`)
 1. **Struktur Grid Dua Kolom:**
@@ -554,7 +554,7 @@ Komponen navigasi dashboard dan layout chrome disinkronkan 100% identik dengan p
 ### 11.6. Paritas Desain UI Seluruh Halaman Operasional (100% Parity with Project PPDB)
 Seluruh halaman antarmuka operasional telah dirender ulang mengadopsi standar visual, tata letak, komponen toolbar, kartu metrik, dan tabel data yang sama persis dengan `project-ppdb` (`apps/ppdb` dan `apps/superadmin`):
 1. **Kuitansi Publik & Admin (`/kuitansi/$nomor`):**
-   - Menggunakan komponen `OfficialReceiptCard` berformat standar kertas **ISO A5 Landscape (`210mm × 148mm`)** ala kuitansi resmi Indonesia: kop lembaga dengan logo `/brand-mark.png`, garis ganda emerald-gold, watermark logo pesantren di latar tengah, baris *Sudah terima dari*, *Uang sejumlah (terbilang)*, *Untuk pembayaran*, kotak *Jumlah*, QR code verifikasi instan, serta blok pengesahan Bagian Keuangan dan toolbar aksi (Kembali, Cetak A5, WhatsApp, Salin Link).
+   - Menggunakan komponen `OfficialReceiptCard` berformat standar kertas **ISO A5 Landscape (`210mm × 148mm`)** ala kuitansi resmi Indonesia: kop lembaga dengan logo wordmark `/logo.png` (`BRAND_ASSETS.logoUrl`), garis ganda emerald-gold, watermark logo pesantren di latar tengah, baris *Sudah terima dari*, *Uang sejumlah (terbilang)*, *Untuk pembayaran*, kotak *Jumlah*, QR code verifikasi instan, serta blok pengesahan Bagian Keuangan dan toolbar aksi (Kembali, Cetak A5, WhatsApp, Salin Link).
 2. **Manajemen Tagihan (`/tagihan`):**
    - Mengadopsi arsitektur `DataPendaftarPage` & `PembayaranFormulirPage`: kartu ringkasan `PageHeaderCard` (Total Tagihan, Belum Lunas, Lunas, Total Nilai), pill filter status (`Semua`, `Belum Bayar`, `Cicilan`, `Lunas`, `Dibatalkan`), pill filter jenis (`Semua`, `SPP`, `Non-SPP`, `Event`), `ToolbarCard` terintegrasi tombol aksi *"Tagihan Non-SPP"*, tabel data berheader `bg-emerald-primary/5 text-[11px] font-bold uppercase`, progres bar cicilan, dan badge status berseri dot warna.
 3. **Monitoring Pembayaran (`/pembayaran`):**
@@ -568,7 +568,7 @@ Seluruh halaman antarmuka operasional telah dirender ulang mengadopsi standar vi
 7. **Data & Detail Siswa (`/siswa` dan `/siswa/$studentId`):**
    - Tabel santri dengan header `bg-emerald-primary/5`, badge status berindikator dot (`Aktif` hijau, `Alumni` biru, `Nonaktif` abu-abu), avatar inisial, dan rincian profil dua semester (Ganjil & Genap) 12 bulan peta status SPP.
 8. **Kelola Pengguna, Laporan Keuangan & Arsip (`/pengguna`, `/laporan`, `/arsip`):**
-   - Pengguna staf bergaya superadmin PPDB dengan pill badge peran (`Superadmin` ungu, `Admin` emerald).
+   - Pengguna staf (`/pengguna`) bergaya superadmin PPDB dengan pill badge peran (`Superadmin` ungu, `Admin` emerald). Mengklik baris/kartu membuka modal **Detail Akun Pengguna** (nama, username + tombol salin, no. WhatsApp, email, status, login terakhir, tanggal dibuat, dan ID pengguna). Aksi **Reset Sandi** memakai **slide modal** satu pintu (Langkah 1 konfirmasi & tujuan kirim → Langkah 2 hasil kata sandi sementara, status pengiriman, alasan jika gagal/tidak terkirim otomatis, tombol **Salin** password, tautan kirim manual WhatsApp bila tersedia, dan tombol **Tutup**).
    - Laporan keuangan (`/laporan`) mendukung filter **Keseluruhan** dan **Per Semester**, menampilkan kartu & tabel rekapitulasi per kanal (`Tunai`, `Transfer Rekening`, `Payment Gateway`), kartu **Rincian Dana Infaq per Kanal**, diagram donat & breakdown terformat Rupiah, daftar pengeluaran responsif desktop/mobile, serta ekspor Excel dan cetak PDF.
    - Halaman Arsip (`/arsip`) menampilkan tagihan & siswa terarsip dengan modal detail *read-only* di dalam halaman Arsip beserta aksi **Pulihkan** (*restore*) agar pengguna tidak berpindah keluar ke halaman aktif.
 
