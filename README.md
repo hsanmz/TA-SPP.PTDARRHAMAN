@@ -18,6 +18,8 @@
 ## 🏛️ Arsitektur Proyek
 
 - **Aplikasi Utama:** [`app/`](app/) — Berbasis **React 19 + TanStack Start (SSR & Server Functions) + Tailwind CSS v4**.
+- **Aplikasi Mobile Android (Capacitor):** [`app/android/`](app/android/) & [`app/capacitor.config.ts`](app/capacitor.config.ts) — Wrapper Android (`id.sch.ptdarrahman.payptd`) dengan User-Agent `PayPTD-Mobile` dan workflow build APK otomatis di [`.github/workflows/android-apk.yml`](.github/workflows/android-apk.yml).
+- **Landing Page & Auto-Redirect (`/`):** Landing page unduhan APK (`app/src/components/landing/payptd-landing.tsx`, `landing-preview.tsx`, `landing-data.ts`) hanya tampil ketika dibuka di **browser web mobile** (atau dengan `?landing=1` untuk pratinjau). Mengusung desain *mobile-first* editorial dengan palet resmi Ar-Rahman, identitas ikon statis `brand-mark.png` di header/footer landing, pratinjau interaktif (*Dasbor Wali Santri*, *Pembayaran & Infaq*, *E-Kuitansi A5*), manfaat, fitur terimplementasi, alur instalasi APK, serta FAQ. Jika dibuka di **browser desktop** maupun di dalam **aplikasi mobile** (`isMobileAppContext()` pada `app/src/lib/mobile-app.ts`), `/` otomatis melewati landing page dan langsung mengarahkan ke `/auth` (atau `/beranda` jika sesi aktif).
 - **Basis Data Utama (Produksi):** **Cloudflare D1** (`payptd`, database_id: `bcf1d253-7f8a-4669-b399-05d06127240f`) dengan Drizzle ORM native D1 driver (`drizzle-orm/d1`).
 - **Penyimpanan Media Bukti Transfer:** **Cloudflare D1** (`DB_STORAGE`, ID `bcf1d253-7f8a-4669-b399-05d06127240f`) via `wrangler.json`.
 - **Pengembangan Offline:** Local SQLite fallback (`app/data/ta-spp.db`).

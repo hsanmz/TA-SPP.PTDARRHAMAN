@@ -15,12 +15,15 @@
     "db:apply": "bun --env-file=.env scripts/db-apply.ts",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
-    "deploy": "vite build && wrangler deploy"
+    "deploy": "vite build && wrangler deploy",
+    "cap:sync": "node ./node_modules/@capacitor/cli/bin/capacitor sync android",
+    "cap:open": "node ./node_modules/@capacitor/cli/bin/capacitor open android"
   },
   "overrides": {
     "rolldown": "1.2.1"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.0",
     "@hookform/resolvers": "^5.2.2",
     "@libsql/client": "^0.18.0",
     "@radix-ui/react-accordion": "^1.2.12",
@@ -78,6 +81,8 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
     "@eslint/js": "^9.32.0",
     "@lovable.dev/vite-tanstack-config": "^2.20.0",
     "@types/node": "^22.16.5",

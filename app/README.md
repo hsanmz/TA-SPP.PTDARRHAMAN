@@ -89,6 +89,15 @@ bunx wrangler secret put CLOUDINARY_URL   # Masukkan cloudinary://<api_key>:<api
 bun run deploy                            # Vite build + wrangler deploy
 ```
 
+### Aplikasi Mobile Android (Capacitor APK) & Landing Page
+
+- **Landing Page Khusus Mobile Web (`/`)**: Saat diakses dari **browser web mobile**, `/` menampilkan landing page unduhan APK beserta tombol alternatif **Masuk Portal Web** menuju `/auth`. (Untuk pratinjau dari desktop, gunakan `/?landing=1`).
+- **Auto-Skip di Desktop & Aplikasi Mobile**: Saat diakses dari **browser desktop** (`!isMobileBrowser()`) maupun dari dalam **aplikasi mobile Android** (`isMobileAppContext()` via Capacitor native bridge, User-Agent `PayPTD-Mobile`, `display-mode: standalone`, atau `?app=1`), `/` otomatis melewati landing page dan langsung mengarahkan pengguna ke `/auth` (atau `/beranda` jika sudah login).
+- **Sinkronisasi & Build APK**:
+  - Jalankan `bun run cap:sync` dari `app/` setelah mengubah `capacitor.config.ts`.
+  - Build APK dapat dilakukan melalui Android Studio (`bun run cap:open`) atau GitHub Actions workflow `.github/workflows/android-apk.yml`.
+  - Untuk menyajikan file APK langsung dari landing page, letakkan hasil build di `app/public/downloads/payptd-arrahman.apk`.
+
 ### Menjalankan Aplikasi
 
 Menggunakan **Bun**:
