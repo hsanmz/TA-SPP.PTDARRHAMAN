@@ -1,6 +1,8 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
-const APP_URL = process.env.CAPACITOR_APP_URL ?? "https://payptd.hugoedmoundo.workers.dev";
+const APP_URL = (
+  process.env.CAPACITOR_APP_URL?.trim() || "https://payptd.hugoedmoundo.workers.dev"
+).replace(/\/+$/, "");
 
 const config: CapacitorConfig = {
   appId: "id.sch.ptdarrahman.payptd",
