@@ -13,7 +13,7 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -32,10 +32,18 @@ jobs:
         working-directory: app
         run: bun run lint
 
-      - name: Automated Tests (Unit, Scenario, HTTP SSR)
-        working-directory: app
-        run: bun run test
-
       - name: Production Build
         working-directory: app
         run: bun run build
+
+      - name: Prepare Local Test Databases
+        working-directory: app
+        run: |
+          DATABASE_URL="file:./data/ta-spp.db" bun run db:apply
+          DATABASE_URL="file:./data/ta-spp.db" bun run seed
+          DATABASE_URL="file:./data/test-audit.db" bun run db:apply
+          DATABASE_URL="file:./data/test-audit.db" bun run seed
+
+      - name: Automated Tests (Unit, Scenario, HTTP SSR)
+        working-directory: app
+        run: bun run test
