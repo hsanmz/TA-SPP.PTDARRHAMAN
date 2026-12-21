@@ -119,7 +119,9 @@ async function main() {
   }
 
   const groups = groupBatchPayments(rows);
-  console.log(`Found ${groups.length} batch transaction group(s) from ${rows.length} candidate payment(s).`);
+  console.log(
+    `Found ${groups.length} batch transaction group(s) from ${rows.length} candidate payment(s).`,
+  );
 
   for (const g of groups) {
     const total = g.reduce((s, r) => s + r.amount + r.infaq_amount, 0);

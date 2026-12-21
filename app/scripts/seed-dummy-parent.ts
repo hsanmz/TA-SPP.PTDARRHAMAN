@@ -103,11 +103,7 @@ async function run() {
     class_name: string;
     grade_level: number;
   }) {
-    let st = await db
-      .select()
-      .from(schema.students)
-      .where(eq(schema.students.nis, data.nis))
-      .get();
+    let st = await db.select().from(schema.students).where(eq(schema.students.nis, data.nis)).get();
     if (!st) {
       const inserted = await db
         .insert(schema.students)
@@ -256,9 +252,7 @@ async function run() {
   const existingNonSpp1 = await db
     .select()
     .from(schema.invoices)
-    .where(
-      and(eq(schema.invoices.student_id, s1.id), eq(schema.invoices.title, nonSpp1Title)),
-    )
+    .where(and(eq(schema.invoices.student_id, s1.id), eq(schema.invoices.title, nonSpp1Title)))
     .get();
   if (!existingNonSpp1) {
     const [inv] = await db
@@ -295,9 +289,7 @@ async function run() {
   const existingNonSpp2 = await db
     .select()
     .from(schema.invoices)
-    .where(
-      and(eq(schema.invoices.student_id, s2.id), eq(schema.invoices.title, nonSpp2Title)),
-    )
+    .where(and(eq(schema.invoices.student_id, s2.id), eq(schema.invoices.title, nonSpp2Title)))
     .get();
   if (!existingNonSpp2) {
     await db.insert(schema.invoices).values({
