@@ -39,9 +39,10 @@ jobs:
       - name: Prepare Local Test Databases
         working-directory: app
         run: |
-          DATABASE_URL="file:./data/ta-spp.db" bun run db:apply
+          mkdir -p data
+          DATABASE_URL="file:./data/ta-spp.db" bunx drizzle-kit push --force
           DATABASE_URL="file:./data/ta-spp.db" bun run seed
-          DATABASE_URL="file:./data/test-audit.db" bun run db:apply
+          DATABASE_URL="file:./data/test-audit.db" bunx drizzle-kit push --force
           DATABASE_URL="file:./data/test-audit.db" bun run seed
 
       - name: Automated Tests (Unit, Scenario, HTTP SSR)
