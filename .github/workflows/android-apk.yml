@@ -7,6 +7,13 @@ on:
         description: "Production URL loaded inside the mobile app"
         required: false
         default: "https://payptd.hugoedmoundo.workers.dev"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-apk.yml"
+      - "app/capacitor.config.ts"
+      - "app/android/**"
+      - "app/package.json"
 
 jobs:
   build-apk:
