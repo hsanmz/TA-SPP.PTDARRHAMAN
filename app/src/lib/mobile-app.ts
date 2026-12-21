@@ -77,4 +77,3 @@ export function isMobileBrowser(): boolean {
 
   return Boolean(window.matchMedia?.("(pointer: coarse)").matches && window.innerWidth < 1024);
 }
-

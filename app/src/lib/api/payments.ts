@@ -624,12 +624,18 @@ export const restoreVoidedPayment = createServerFn({ method: "POST" })
     }
     if (!payment.invoice_id) throw new Error("Pembayaran tanpa tagihan tidak bisa dipulihkan.");
 
-    const invoice = await db.select().from(invoices).where(eq(invoices.id, payment.invoice_id)).get();
+    const invoice = await db
+      .select()
+      .from(invoices)
+      .where(eq(invoices.id, payment.invoice_id))
+      .get();
     if (!invoice || invoice.deleted_at) {
       throw new Error("Pulihkan tagihan terkait dari Arsip terlebih dahulu.");
     }
     if (invoice.status === "cancelled") {
-      throw new Error("Tagihan terkait berstatus dibatalkan sehingga pembayaran tidak bisa dipulihkan.");
+      throw new Error(
+        "Tagihan terkait berstatus dibatalkan sehingga pembayaran tidak bisa dipulihkan.",
+      );
     }
 
     const confirmedRow = await db

@@ -85,13 +85,7 @@ export function AppShell(props: AppShellProps) {
   return <AppShellInner {...props} />;
 }
 
-function AppShellInner({
-  role,
-  breadcrumb,
-  actions,
-  user,
-  children,
-}: AppShellProps) {
+function AppShellInner({ role, breadcrumb, actions, user, children }: AppShellProps) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });

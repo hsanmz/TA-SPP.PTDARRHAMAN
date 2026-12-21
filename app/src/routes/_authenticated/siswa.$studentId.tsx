@@ -517,7 +517,11 @@ function SiswaDetail() {
         size="lg"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setEditOpen(false)} disabled={saveEdit.isPending}>
+            <Button
+              variant="ghost"
+              onClick={() => setEditOpen(false)}
+              disabled={saveEdit.isPending}
+            >
               Batal
             </Button>
             <Button

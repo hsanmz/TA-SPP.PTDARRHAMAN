@@ -52,13 +52,7 @@ import PageHeaderCard from "@/components/shared/PageHeaderCard";
 import ToolbarCard from "@/components/shared/ToolbarCard";
 import PaginationControls from "@/components/shared/PaginationControls";
 import { cn } from "@/lib/utils";
-import {
-  MAX_ADDRESS,
-  MAX_EMAIL,
-  MAX_NAME,
-  onlyPhoneChars,
-  isValidPhone,
-} from "@/lib/validation";
+import { MAX_ADDRESS, MAX_EMAIL, MAX_NAME, onlyPhoneChars, isValidPhone } from "@/lib/validation";
 
 export const Route = createFileRoute("/_authenticated/orang-tua")({
   ssr: false,
@@ -633,12 +627,18 @@ function OrangTua() {
                         </div>
                         {p.user_id ? (
                           p.user_is_active === false ? (
-                            <Badge variant="destructive" className="shrink-0">Nonaktif</Badge>
+                            <Badge variant="destructive" className="shrink-0">
+                              Nonaktif
+                            </Badge>
                           ) : (
-                            <Badge variant="success" className="shrink-0">Aktif</Badge>
+                            <Badge variant="success" className="shrink-0">
+                              Aktif
+                            </Badge>
                           )
                         ) : (
-                          <Badge variant="secondary" className="shrink-0">Belum Login</Badge>
+                          <Badge variant="secondary" className="shrink-0">
+                            Belum Login
+                          </Badge>
                         )}
                       </div>
                       <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl">

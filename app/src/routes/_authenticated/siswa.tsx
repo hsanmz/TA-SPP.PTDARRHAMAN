@@ -428,18 +428,22 @@ function Siswa() {
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
-                          <div className="truncate font-semibold text-slate-900">
-                            {s.full_name}
-                          </div>
+                          <div className="truncate font-semibold text-slate-900">{s.full_name}</div>
                           <p className="text-xs font-mono text-slate-500">NIS {s.nis}</p>
                         </div>
                       </div>
                       {s.status === "active" ? (
-                        <Badge variant="success" className="shrink-0">Aktif</Badge>
+                        <Badge variant="success" className="shrink-0">
+                          Aktif
+                        </Badge>
                       ) : s.status === "graduated" ? (
-                        <Badge variant="secondary" className="shrink-0">Alumni</Badge>
+                        <Badge variant="secondary" className="shrink-0">
+                          Alumni
+                        </Badge>
                       ) : (
-                        <Badge variant="destructive" className="shrink-0">Nonaktif</Badge>
+                        <Badge variant="destructive" className="shrink-0">
+                          Nonaktif
+                        </Badge>
                       )}
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl">

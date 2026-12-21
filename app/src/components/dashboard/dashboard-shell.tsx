@@ -176,7 +176,12 @@ export function DashboardShell({
           apiBase={apiBase}
           showSearch={showSearch}
         />
-        <main className={cn("flex-1 min-w-0 p-4 md:p-6 lg:p-8 overflow-y-auto overflow-x-hidden", contentClassName)}>
+        <main
+          className={cn(
+            "flex-1 min-w-0 p-4 md:p-6 lg:p-8 overflow-y-auto overflow-x-hidden",
+            contentClassName,
+          )}
+        >
           {children}
         </main>
       </div>

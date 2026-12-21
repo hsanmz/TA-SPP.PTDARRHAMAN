@@ -48,12 +48,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import PageHero from "@/components/shared/PageHero";
 import ToolbarCard from "@/components/shared/ToolbarCard";
 import { cn } from "@/lib/utils";
-import {
-  MAX_EMAIL,
-  MAX_NAME,
-  isValidPhone,
-  onlyPhoneChars,
-} from "@/lib/validation";
+import { MAX_EMAIL, MAX_NAME, isValidPhone, onlyPhoneChars } from "@/lib/validation";
 
 export const Route = createFileRoute("/_authenticated/pengguna")({
   ssr: false,
@@ -616,7 +611,9 @@ function Pengguna() {
             <div className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
               <Avatar className="h-12 w-12 text-sm">
                 <AvatarFallback className="bg-emerald-primary/10 font-bold text-emerald-primary">
-                  {(activeDetail.full_name ?? activeDetail.username ?? "?").slice(0, 2).toUpperCase()}
+                  {(activeDetail.full_name ?? activeDetail.username ?? "?")
+                    .slice(0, 2)
+                    .toUpperCase()}
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
@@ -630,7 +627,10 @@ function Pengguna() {
                       <ShieldCheck className="h-3 w-3" /> Superadmin
                     </Badge>
                   ) : (
-                    <Badge variant="success" className="gap-1 rounded-full px-2.5 py-0.5 text-[11px]">
+                    <Badge
+                      variant="success"
+                      className="gap-1 rounded-full px-2.5 py-0.5 text-[11px]"
+                    >
                       <Shield className="h-3 w-3" /> Admin
                     </Badge>
                   )}
@@ -910,10 +910,7 @@ function Pengguna() {
                             <span className="rounded-md bg-white px-2 py-0.5 font-mono text-sm font-bold text-slate-900 ring-1 ring-slate-200 select-all">
                               {createResult.tempPassword}
                             </span>
-                            <CopyTextButton
-                              value={createResult.tempPassword}
-                              label="Kata sandi"
-                            />
+                            <CopyTextButton value={createResult.tempPassword} label="Kata sandi" />
                           </div>
                         </div>
                       )}
@@ -995,15 +992,10 @@ function Pengguna() {
                   <p className="font-semibold text-slate-700">Tujuan Pengiriman</p>
                   <p className="text-slate-600">
                     WhatsApp:{" "}
-                    <span className="font-mono">
-                      {resetTarget?.phone || "Belum diisi"}
-                    </span>
+                    <span className="font-mono">{resetTarget?.phone || "Belum diisi"}</span>
                   </p>
                   <p className="text-slate-600">
-                    Email:{" "}
-                    <span className="font-mono">
-                      {resetTarget?.email || "Belum diisi"}
-                    </span>
+                    Email: <span className="font-mono">{resetTarget?.email || "Belum diisi"}</span>
                   </p>
                 </div>
                 {resetTarget && !resetTarget.phone && !resetTarget.email && (
@@ -1071,10 +1063,7 @@ function Pengguna() {
                             <span className="rounded-md bg-white px-2 py-0.5 font-mono text-sm font-bold text-slate-900 ring-1 ring-slate-200 select-all">
                               {resetResult.tempPassword}
                             </span>
-                            <CopyTextButton
-                              value={resetResult.tempPassword}
-                              label="Kata sandi"
-                            />
+                            <CopyTextButton value={resetResult.tempPassword} label="Kata sandi" />
                           </div>
                         </div>
                       )}

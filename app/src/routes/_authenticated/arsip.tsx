@@ -422,7 +422,9 @@ function ArsipPage() {
                     <tr>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Tagihan</th>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Jenis</th>
-                      <th className="py-3 px-4 text-left whitespace-nowrap">Target &amp; Terbayar</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">
+                        Target &amp; Terbayar
+                      </th>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Status Terakhir</th>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Diarsipkan</th>
                       <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
@@ -974,7 +976,11 @@ function ArsipPage() {
                       {p.students.length > 0 && (
                         <div className="flex flex-wrap gap-1">
                           {p.students.map((st) => (
-                            <Badge key={st.id} variant="outline" className="rounded-full text-[10px]">
+                            <Badge
+                              key={st.id}
+                              variant="outline"
+                              className="rounded-full text-[10px]"
+                            >
                               {st.full_name} ({st.nis})
                             </Badge>
                           ))}
@@ -1018,9 +1024,13 @@ function ArsipPage() {
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     <tr>
-                      <th className="py-3 px-4 text-left whitespace-nowrap">Santri &amp; Kuitansi</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">
+                        Santri &amp; Kuitansi
+                      </th>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Tagihan</th>
-                      <th className="py-3 px-4 text-left whitespace-nowrap">Nominal &amp; Metode</th>
+                      <th className="py-3 px-4 text-left whitespace-nowrap">
+                        Nominal &amp; Metode
+                      </th>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Alasan Pembatalan</th>
                       <th className="py-3 px-4 text-left whitespace-nowrap">Dibatalkan</th>
                       <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
@@ -1151,9 +1161,7 @@ function ArsipPage() {
                       </div>
                       <div className="rounded-xl bg-slate-50 p-2.5 text-xs space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-slate-600 truncate">
-                            {p.invoice_title ?? "—"}
-                          </span>
+                          <span className="text-slate-600 truncate">{p.invoice_title ?? "—"}</span>
                           <span className="font-mono font-bold text-slate-900 shrink-0">
                             {rupiah(p.amount + p.infaq_amount)}
                           </span>
