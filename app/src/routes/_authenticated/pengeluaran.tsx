@@ -38,6 +38,14 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/pengeluaran")({
   ssr: false,
+  loader: ({ context }) => {
+    if (context.user?.isAdmin) {
+      void context.queryClient.prefetchQuery({
+        queryKey: ["expenses"],
+        queryFn: () => listExpenses(),
+      });
+    }
+  },
   head: () => ({
     meta: [
       { title: "Pengeluaran — PayPTD" },

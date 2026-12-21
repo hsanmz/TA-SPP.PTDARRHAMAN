@@ -16,6 +16,15 @@ export interface ReceiptSchoolInfo {
   tagline?: string | null;
 }
 
+export interface ReceiptLineItem {
+  title: string;
+  amount: number;
+  infaq_amount?: number;
+  remaining_after?: number | null;
+  is_lunas?: boolean;
+  receipt_number?: string | null;
+}
+
 export interface ReceiptData {
   id?: string;
   receipt_no: string;
@@ -38,6 +47,7 @@ export interface ReceiptData {
   is_paid: boolean;
   note?: string | null;
   confirmed_by_name?: string | null;
+  items?: ReceiptLineItem[] | null;
   school?: ReceiptSchoolInfo;
   financial_snapshot?: {
     total_obligation?: number | null;
@@ -251,8 +261,32 @@ export default function OfficialReceiptCard({
             <span className="hidden text-slate-400 sm:inline print:inline">:</span>
             <div className="min-w-0 break-words">
               <p className="font-semibold leading-snug text-slate-900">{docTitle}</p>
+              {receipt.items && receipt.items.length > 1 && (
+                <ul className="mt-1.5 grid grid-cols-1 gap-x-4 gap-y-0.5 rounded-md border border-slate-200/80 bg-[#F7F5F0]/60 px-2.5 py-1.5 text-[11px] sm:grid-cols-2 print:grid-cols-2 print:py-1 print:text-[10.5px]">
+                  {receipt.items.map((item, idx) => (
+                    <li
+                      key={`${item.title}-${idx}`}
+                      className="flex items-baseline justify-between gap-2 border-b border-dotted border-slate-200/80 py-0.5 last:border-b-0 sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0 print:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
+                    >
+                      <span className="truncate text-slate-700">
+                        {item.title}
+                        {item.remaining_after != null && item.remaining_after > 0 && (
+                          <span className="ml-1 text-[9.5px] text-[#9A7222]">
+                            (Sisa {formatRp(item.remaining_after)})
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 font-mono font-medium text-slate-900 num">
+                        {formatRp(item.amount)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {(infaqAmount > 0 ||
-                (remainingAfter != null && remainingAfter > 0) ||
+                (remainingAfter != null &&
+                  remainingAfter > 0 &&
+                  !(receipt.items && receipt.items.length > 1)) ||
                 receipt.note) && (
                 <div className="mt-1 flex flex-col gap-0.5 text-[11px] text-slate-600 sm:mt-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 md:text-[11.5px] print:mt-0.5 print:flex-row print:flex-wrap print:items-center print:gap-x-3 print:text-[11.5px]">
                   {infaqAmount > 0 && baseAmount > 0 && (
@@ -269,12 +303,14 @@ export default function OfficialReceiptCard({
                     </span>
                   )}
                   {infaqAmount > 0 && baseAmount === 0 && <span>Infaq / Sedekah Sukarela</span>}
-                  {remainingAfter != null && remainingAfter > 0 && (
-                    <span className="text-[#9A7222]">
-                      Sisa tagihan:{" "}
-                      <strong className="font-semibold num">{formatRp(remainingAfter)}</strong>
-                    </span>
-                  )}
+                  {remainingAfter != null &&
+                    remainingAfter > 0 &&
+                    !(receipt.items && receipt.items.length > 1) && (
+                      <span className="text-[#9A7222]">
+                        Sisa tagihan:{" "}
+                        <strong className="font-semibold num">{formatRp(remainingAfter)}</strong>
+                      </span>
+                    )}
                   {receipt.note && (
                     <span className="italic text-slate-500">Catatan: {receipt.note}</span>
                   )}

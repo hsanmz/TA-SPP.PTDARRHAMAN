@@ -177,10 +177,10 @@ export function SemanticSearch({
     return searchSemanticCatalog(query, localCatalog);
   }, [query, localCatalog]);
 
-  // Debounced Query ke Backend Semantic Search (/search/semantic)
+  // Debounced Query ke Backend Semantic Search (/search/semantic) hanya jika apiBase dikonfigurasi
   useEffect(() => {
     const cleanQ = query.trim();
-    if (cleanQ.length < 2) {
+    if (!apiBase || cleanQ.length < 2) {
       setServerResults([]);
       setIsLoadingServer(false);
       return;

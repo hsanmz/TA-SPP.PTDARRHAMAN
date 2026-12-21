@@ -51,6 +51,14 @@ import {
 
 export const Route = createFileRoute("/_authenticated/siswa")({
   ssr: false,
+  loader: ({ context }) => {
+    if (context.user?.isAdmin) {
+      void context.queryClient.prefetchQuery({
+        queryKey: ["students"],
+        queryFn: () => listStudents(),
+      });
+    }
+  },
   head: () => ({
     meta: [
       { title: "Data Siswa — PayPTD" },

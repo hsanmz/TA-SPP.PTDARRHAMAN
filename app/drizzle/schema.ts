@@ -91,6 +91,7 @@ export const students = sqliteTable(
   (t) => [
     index("students_status_deleted_idx").on(t.status, t.deleted_at),
     index("students_class_idx").on(t.class_name),
+    index("students_deleted_name_idx").on(t.deleted_at, t.full_name),
   ],
 );
 
@@ -107,7 +108,11 @@ export const parents = sqliteTable(
     deleted_at: integer("deleted_at", { mode: "timestamp_ms" }),
     created_at: time("created_at").notNull(),
   },
-  (t) => [index("parents_user_idx").on(t.user_id), index("parents_username_idx").on(t.username)],
+  (t) => [
+    index("parents_user_idx").on(t.user_id),
+    index("parents_username_idx").on(t.username),
+    index("parents_deleted_name_idx").on(t.deleted_at, t.full_name),
+  ],
 );
 
 export const parentStudents = sqliteTable(
@@ -122,7 +127,10 @@ export const parentStudents = sqliteTable(
       .references(() => students.id, { onDelete: "cascade" }),
     relation: text("relation"),
   },
-  (t) => [uniqueIndex("parent_students_parent_student_uq").on(t.parent_id, t.student_id)],
+  (t) => [
+    uniqueIndex("parent_students_parent_student_uq").on(t.parent_id, t.student_id),
+    index("parent_students_student_idx").on(t.student_id),
+  ],
 );
 
 export const sppSettings = sqliteTable("spp_settings", {
@@ -193,6 +201,7 @@ export const invoices = sqliteTable(
     index("invoices_student_deleted_idx").on(t.student_id, t.deleted_at),
     index("invoices_type_period_idx").on(t.type, t.period_year, t.period_month, t.deleted_at),
     index("invoices_group_idx").on(t.group_id, t.deleted_at),
+    index("invoices_event_idx").on(t.event_id, t.deleted_at),
     index("invoices_status_idx").on(t.status, t.deleted_at),
   ],
 );
@@ -216,6 +225,7 @@ export const payments = sqliteTable(
     proof_url: text("proof_url"),
     note: text("note"),
     receipt_number: text("receipt_number").unique(),
+    batch_receipt_number: text("batch_receipt_number"),
     paid_by: text("paid_by").references(() => users.id, { onDelete: "set null" }),
     confirmed_by: text("confirmed_by").references(() => users.id, { onDelete: "set null" }),
     confirmed_at: integer("confirmed_at", { mode: "timestamp_ms" }),
@@ -233,18 +243,23 @@ export const payments = sqliteTable(
     index("payments_status_deleted_idx").on(t.status, t.deleted_at, t.created_at),
     index("payments_student_idx").on(t.student_id, t.created_at),
     index("payments_paidby_pending_idx").on(t.paid_by, t.status),
+    index("payments_batch_receipt_idx").on(t.batch_receipt_number),
   ],
 );
 
-export const expenses = sqliteTable("expenses", {
-  id: id(),
-  title: text("title").notNull(),
-  category: text("category"),
-  amount: integer("amount").notNull(),
-  spent_at: dateStr("spent_at").notNull(),
-  note: text("note"),
-  created_at: time("created_at").notNull(),
-});
+export const expenses = sqliteTable(
+  "expenses",
+  {
+    id: id(),
+    title: text("title").notNull(),
+    category: text("category"),
+    amount: integer("amount").notNull(),
+    spent_at: dateStr("spent_at").notNull(),
+    note: text("note"),
+    created_at: time("created_at").notNull(),
+  },
+  (t) => [index("expenses_spent_at_idx").on(t.spent_at)],
+);
 
 export const schoolSettings = sqliteTable("school_settings", {
   id: integer("id").primaryKey().default(1),

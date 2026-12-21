@@ -44,20 +44,24 @@ export function Modal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         className={cn(
-          "flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0",
+          "flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0",
           sizes[size],
           className,
         )}
       >
         {(title || description) && (
-          <DialogHeader className="shrink-0 border-b bg-secondary/30 px-6 py-4 text-left">
-            {title && <DialogTitle>{title}</DialogTitle>}
-            {description && <DialogDescription className="mt-1">{description}</DialogDescription>}
+          <DialogHeader className="shrink-0 border-b bg-secondary/30 px-5 py-4 text-left sm:px-6">
+            {title && <DialogTitle className="pr-6 text-base sm:text-lg">{title}</DialogTitle>}
+            {description && (
+              <DialogDescription className="mt-1 text-xs sm:text-sm">
+                {description}
+              </DialogDescription>
+            )}
           </DialogHeader>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto p-6">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">{children}</div>
         {footer && (
-          <DialogFooter className="flex shrink-0 justify-end gap-2 border-t bg-muted/30 px-6 py-4 sm:justify-end sm:space-x-0">
+          <DialogFooter className="flex flex-row shrink-0 justify-end gap-2 border-t bg-muted/30 px-5 py-3.5 sm:px-6 sm:py-4 sm:justify-end sm:space-x-0">
             {footer}
           </DialogFooter>
         )}

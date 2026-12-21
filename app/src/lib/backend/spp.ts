@@ -1,5 +1,5 @@
-import { and, eq, isNull } from "drizzle-orm";
-import { db, withTransaction } from "@/lib/db/client";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { chunkArray, db, withTransaction } from "@/lib/db/client";
 import { invoices, sppSettings, students } from "../../../drizzle/schema";
 import { BULAN } from "@/lib/format";
 
@@ -23,15 +23,18 @@ export async function generateSppForStudentPeriods(
   studentId: string,
   periods: { year: number; month: number }[],
 ): Promise<{ invoiceIds: string[]; created: number }> {
-  const student = await db
-    .select()
-    .from(students)
-    .where(and(eq(students.id, studentId), isNull(students.deleted_at)))
-    .get();
-  if (!student) throw new Error("Siswa tidak ditemukan.");
   if (periods.length === 0) return { invoiceIds: [], created: 0 };
 
-  const settings = await db.select().from(sppSettings).where(eq(sppSettings.active, true)).all();
+  const [student, settings] = await Promise.all([
+    db
+      .select()
+      .from(students)
+      .where(and(eq(students.id, studentId), isNull(students.deleted_at)))
+      .get(),
+    db.select().from(sppSettings).where(eq(sppSettings.active, true)).all(),
+  ]);
+
+  if (!student) throw new Error("Siswa tidak ditemukan.");
   if (settings.length === 0) {
     throw new Error("Belum ada nominal SPP aktif. Atur dulu di menu Pengaturan.");
   }
@@ -46,99 +49,162 @@ export async function generateSppForStudentPeriods(
     (a, b) => a.year - b.year || a.month - b.month,
   );
 
-  const invoiceIds: string[] = [];
+  const years = Array.from(new Set(unique.map((p) => p.year)));
+  const existingRows = await db
+    .select({
+      id: invoices.id,
+      period_year: invoices.period_year,
+      period_month: invoices.period_month,
+    })
+    .from(invoices)
+    .where(
+      and(
+        eq(invoices.student_id, student.id),
+        eq(invoices.type, "spp"),
+        inArray(invoices.period_year, years),
+      ),
+    )
+    .all();
+
+  const existingByPeriod = new Map<string, string>();
+  for (const row of existingRows) {
+    if (row.period_year !== null && row.period_month !== null) {
+      existingByPeriod.set(`${row.period_year}-${row.period_month}`, row.id);
+    }
+  }
+
+  const missing = unique.filter((p) => !existingByPeriod.has(`${p.year}-${p.month}`));
   let created = 0;
 
-  for (const period of unique) {
-    const title = `SPP ${BULAN[period.month - 1]} ${period.year}`;
-    const existing = await db
-      .select({ id: invoices.id })
-      .from(invoices)
-      .where(
-        and(
-          eq(invoices.student_id, student.id),
-          eq(invoices.type, "spp"),
-          eq(invoices.period_year, period.year),
-          eq(invoices.period_month, period.month),
-        ),
-      )
-      .get();
+  if (missing.length > 0) {
+    for (const batch of chunkArray(missing, 9)) {
+      const inserted = await db
+        .insert(invoices)
+        .values(
+          batch.map((period) => ({
+            student_id: student.id,
+            type: "spp" as const,
+            title: `SPP ${BULAN[period.month - 1]} ${period.year}`,
+            period_month: period.month,
+            period_year: period.year,
+            amount,
+            allow_installment: false,
+          })),
+        )
+        .onConflictDoNothing()
+        .returning({
+          id: invoices.id,
+          period_year: invoices.period_year,
+          period_month: invoices.period_month,
+        });
 
-    if (existing) {
-      invoiceIds.push(existing.id);
-      continue;
+      for (const row of inserted) {
+        if (row.period_year !== null && row.period_month !== null) {
+          existingByPeriod.set(`${row.period_year}-${row.period_month}`, row.id);
+          created += 1;
+        }
+      }
     }
 
-    const inserted = await db
-      .insert(invoices)
-      .values({
-        student_id: student.id,
-        type: "spp",
-        title,
-        period_month: period.month,
-        period_year: period.year,
-        amount,
-        allow_installment: false,
-      })
-      .onConflictDoNothing()
-      .returning({ id: invoices.id });
-
-    if (inserted[0]) {
-      invoiceIds.push(inserted[0].id);
-      created += 1;
-    } else {
-      const fallback = await db
-        .select({ id: invoices.id })
+    // Re-check any concurrent conflict misses
+    if (created < missing.length) {
+      const refetchRows = await db
+        .select({
+          id: invoices.id,
+          period_year: invoices.period_year,
+          period_month: invoices.period_month,
+        })
         .from(invoices)
         .where(
           and(
             eq(invoices.student_id, student.id),
             eq(invoices.type, "spp"),
-            eq(invoices.period_year, period.year),
-            eq(invoices.period_month, period.month),
+            inArray(invoices.period_year, years),
           ),
         )
-        .get();
-      if (fallback) invoiceIds.push(fallback.id);
+        .all();
+      for (const row of refetchRows) {
+        if (row.period_year !== null && row.period_month !== null) {
+          existingByPeriod.set(`${row.period_year}-${row.period_month}`, row.id);
+        }
+      }
     }
+  }
+
+  const invoiceIds: string[] = [];
+  for (const period of unique) {
+    const id = existingByPeriod.get(`${period.year}-${period.month}`);
+    if (id) invoiceIds.push(id);
   }
 
   return { invoiceIds, created };
 }
 
 export async function generateSppForPeriod(year: number, month: number): Promise<number> {
-  const activeStudents = await db
-    .select()
-    .from(students)
-    .where(and(eq(students.status, "active"), isNull(students.deleted_at)))
-    .all();
-  if (activeStudents.length === 0) return 0;
+  const [activeStudents, settings, existingRows] = await Promise.all([
+    db
+      .select()
+      .from(students)
+      .where(and(eq(students.status, "active"), isNull(students.deleted_at)))
+      .all(),
+    db.select().from(sppSettings).where(eq(sppSettings.active, true)).all(),
+    db
+      .select({ student_id: invoices.student_id })
+      .from(invoices)
+      .where(
+        and(
+          eq(invoices.type, "spp"),
+          eq(invoices.period_year, year),
+          eq(invoices.period_month, month),
+        ),
+      )
+      .all(),
+  ]);
 
-  const settings = await db.select().from(sppSettings).where(eq(sppSettings.active, true)).all();
+  if (activeStudents.length === 0) return 0;
   if (settings.length === 0) {
     throw new Error("Belum ada nominal SPP aktif. Atur dulu di menu Pengaturan.");
   }
 
+  const existingIds = new Set(existingRows.map((r) => r.student_id));
   const title = `SPP ${BULAN[month - 1]} ${year}`;
+
+  const toInsert: Array<{
+    student_id: string;
+    type: "spp";
+    title: string;
+    period_month: number;
+    period_year: number;
+    amount: number;
+    allow_installment: boolean;
+  }> = [];
+
+  for (const student of activeStudents) {
+    if (existingIds.has(student.id)) continue;
+    const amount = sppAmountForStudent(student, settings);
+    if (amount === null) continue;
+    toInsert.push({
+      student_id: student.id,
+      type: "spp",
+      title,
+      period_month: month,
+      period_year: year,
+      amount,
+      allow_installment: false,
+    });
+  }
+
+  if (toInsert.length === 0) return 0;
+
   let created = 0;
   await withTransaction(async (tx) => {
-    for (const student of activeStudents) {
-      const amount = sppAmountForStudent(student, settings);
-      if (amount === null) continue;
+    for (const batch of chunkArray(toInsert, 10)) {
       const inserted = await tx
         .insert(invoices)
-        .values({
-          student_id: student.id,
-          type: "spp",
-          title,
-          period_month: month,
-          period_year: year,
-          amount,
-          allow_installment: false,
-        })
+        .values(batch)
         .onConflictDoNothing()
         .returning({ id: invoices.id });
-      if (inserted.length > 0) created += 1;
+      created += inserted.length;
     }
   });
   return created;

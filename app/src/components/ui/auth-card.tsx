@@ -97,7 +97,7 @@ export function AuthCard({
   }
 
   return (
-    <section className="relative z-10 mx-auto w-full max-w-[22rem] overflow-hidden rounded-2xl border border-border bg-card px-7 py-9 shadow-xl sm:px-8 sm:py-10">
+    <section className="relative z-10 mx-auto w-full max-w-[22rem] overflow-hidden rounded-2xl border border-border bg-card px-5 py-7 shadow-xl sm:px-8 sm:py-10">
       <div
         className="absolute inset-x-0 top-0 h-1"
         style={{ background: `linear-gradient(90deg, ${EMERALD}, ${GOLD})` }}
@@ -193,13 +193,13 @@ export function AuthCard({
                       placeholder="Masukkan kata sandi"
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
-                      className={cn(inputBaseClass, "rounded-[10px] pl-10 pr-10")}
+                      className={cn(inputBaseClass, "rounded-[10px] pl-10 pr-11")}
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((value) => !value)}
                       aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+                      className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -217,7 +217,7 @@ export function AuthCard({
                   <button
                     type="button"
                     onClick={() => setShowRecovery(true)}
-                    className="w-full text-center text-sm text-muted-foreground hover:underline cursor-pointer"
+                    className="flex min-h-[44px] w-full items-center justify-center text-center text-sm text-muted-foreground hover:underline cursor-pointer"
                   >
                     {forgotText}
                   </button>
@@ -309,7 +309,7 @@ export function AuthCard({
                 </form>
                 <button
                   type="button"
-                  className="mt-4 w-full text-center text-sm text-muted-foreground hover:underline cursor-pointer"
+                  className="mt-2 flex min-h-[44px] w-full items-center justify-center text-center text-sm text-muted-foreground hover:underline cursor-pointer"
                   onClick={() => {
                     setShowRecovery(false);
                     resetRecoveryForm();

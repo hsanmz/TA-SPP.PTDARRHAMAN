@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedArsipRouteImport } from './routes/_authenticated/arsip'
+import { Route as AuthenticatedBayarRouteImport } from './routes/_authenticated/bayar'
 import { Route as AuthenticatedBerandaRouteImport } from './routes/_authenticated/beranda'
 import { Route as AuthenticatedLaporanRouteImport } from './routes/_authenticated/laporan'
 import { Route as AuthenticatedOrangTuaRouteImport } from './routes/_authenticated/orang-tua'
@@ -44,6 +45,11 @@ const AuthRoute = AuthRouteImport.update({
 const AuthenticatedArsipRoute = AuthenticatedArsipRouteImport.update({
   id: '/arsip',
   path: '/arsip',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedBayarRoute = AuthenticatedBayarRouteImport.update({
+  id: '/bayar',
+  path: '/bayar',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedBerandaRoute = AuthenticatedBerandaRouteImport.update({
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/arsip': typeof AuthenticatedArsipRoute
+  '/bayar': typeof AuthenticatedBayarRoute
   '/beranda': typeof AuthenticatedBerandaRoute
   '/laporan': typeof AuthenticatedLaporanRoute
   '/orang-tua': typeof AuthenticatedOrangTuaRoute
@@ -137,6 +144,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/arsip': typeof AuthenticatedArsipRoute
+  '/bayar': typeof AuthenticatedBayarRoute
   '/beranda': typeof AuthenticatedBerandaRoute
   '/laporan': typeof AuthenticatedLaporanRoute
   '/orang-tua': typeof AuthenticatedOrangTuaRoute
@@ -157,6 +165,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/_authenticated/arsip': typeof AuthenticatedArsipRoute
+  '/_authenticated/bayar': typeof AuthenticatedBayarRoute
   '/_authenticated/beranda': typeof AuthenticatedBerandaRoute
   '/_authenticated/laporan': typeof AuthenticatedLaporanRoute
   '/_authenticated/orang-tua': typeof AuthenticatedOrangTuaRoute
@@ -177,6 +186,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/arsip'
+    | '/bayar'
     | '/beranda'
     | '/laporan'
     | '/orang-tua'
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/arsip'
+    | '/bayar'
     | '/beranda'
     | '/laporan'
     | '/orang-tua'
@@ -214,6 +225,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/_authenticated/arsip'
+    | '/_authenticated/bayar'
     | '/_authenticated/beranda'
     | '/_authenticated/laporan'
     | '/_authenticated/orang-tua'
@@ -264,6 +276,13 @@ declare module '@tanstack/react-router' {
       path: '/arsip'
       fullPath: '/arsip'
       preLoaderRoute: typeof AuthenticatedArsipRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/bayar': {
+      id: '/_authenticated/bayar'
+      path: '/bayar'
+      fullPath: '/bayar'
+      preLoaderRoute: typeof AuthenticatedBayarRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/beranda': {
@@ -384,6 +403,7 @@ const AuthenticatedTagihanRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedArsipRoute: typeof AuthenticatedArsipRoute
+  AuthenticatedBayarRoute: typeof AuthenticatedBayarRoute
   AuthenticatedBerandaRoute: typeof AuthenticatedBerandaRoute
   AuthenticatedLaporanRoute: typeof AuthenticatedLaporanRoute
   AuthenticatedOrangTuaRoute: typeof AuthenticatedOrangTuaRoute
@@ -398,6 +418,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedArsipRoute: AuthenticatedArsipRoute,
+  AuthenticatedBayarRoute: AuthenticatedBayarRoute,
   AuthenticatedBerandaRoute: AuthenticatedBerandaRoute,
   AuthenticatedLaporanRoute: AuthenticatedLaporanRoute,
   AuthenticatedOrangTuaRoute: AuthenticatedOrangTuaRoute,

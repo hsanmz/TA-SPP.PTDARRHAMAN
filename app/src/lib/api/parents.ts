@@ -121,6 +121,44 @@ export const listParentStudents = createServerFn({ method: "GET" }).handler(asyn
   return db.select().from(parentStudents).orderBy(parentStudents.id).all();
 });
 
+export const listParentsPortalData = createServerFn({ method: "GET" }).handler(async () => {
+  await requireAdmin();
+  const [parentRows, studentRows, linkRows] = await Promise.all([
+    db
+      .select({
+        id: parents.id,
+        user_id: parents.user_id,
+        username: parents.username,
+        full_name: parents.full_name,
+        phone: parents.phone,
+        email: parents.email,
+        address: parents.address,
+        deleted_at: parents.deleted_at,
+        created_at: parents.created_at,
+        user_is_active: users.is_active,
+      })
+      .from(parents)
+      .leftJoin(users, eq(parents.user_id, users.id))
+      .where(isNull(parents.deleted_at))
+      .orderBy(parents.full_name)
+      .all(),
+    db
+      .select({
+        id: students.id,
+        nis: students.nis,
+        full_name: students.full_name,
+        class_name: students.class_name,
+        status: students.status,
+      })
+      .from(students)
+      .where(isNull(students.deleted_at))
+      .orderBy(students.full_name)
+      .all(),
+    db.select().from(parentStudents).orderBy(parentStudents.id).all(),
+  ]);
+  return { parents: parentRows, students: studentRows, links: linkRows };
+});
+
 export const createParent = createServerFn({ method: "POST" })
   .validator(
     z.object({

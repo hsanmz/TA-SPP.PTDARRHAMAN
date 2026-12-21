@@ -1,8 +1,13 @@
 import "./lib/error-capture";
 
+import { and, eq, isNull } from "drizzle-orm";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { generateSppForPeriod } from "./lib/backend/spp";
+import { getXenditWebhookToken } from "./lib/backend/xendit";
+import { confirmGatewayBatch } from "./lib/backend/gateway";
+import { db } from "./lib/db/client";
+import { payments } from "../drizzle/schema";
 import { setServerEnv, type D1DatabaseLike } from "./lib/storage";
 
 type ServerEntry = {
@@ -162,6 +167,65 @@ async function handleProofRequest(request: Request, env: unknown): Promise<Respo
   }
 }
 
+async function handleXenditWebhook(request: Request): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (url.pathname !== "/api/webhooks/xendit") return null;
+
+  if (request.method !== "POST") {
+    return Response.json({ ok: false, error: "Method Not Allowed. Use POST." }, { status: 405 });
+  }
+
+  const webhookToken = getXenditWebhookToken();
+  if (!webhookToken) {
+    return Response.json(
+      { ok: false, error: "XENDIT_WEBHOOK_TOKEN belum dikonfigurasi." },
+      { status: 503 },
+    );
+  }
+
+  const callbackToken = request.headers.get("x-callback-token");
+  if (!callbackToken || callbackToken !== webhookToken) {
+    return Response.json({ ok: false, error: "Unauthorized callback token." }, { status: 401 });
+  }
+
+  const body = (await request.json().catch(() => null)) as {
+    external_id?: unknown;
+    status?: unknown;
+  } | null;
+
+  const externalId = typeof body?.external_id === "string" ? body.external_id.trim() : "";
+  const status = typeof body?.status === "string" ? body.status.toUpperCase() : "";
+
+  if (!externalId) {
+    return Response.json({ ok: false, error: "external_id wajib diisi." }, { status: 400 });
+  }
+
+  if (status === "PAID" || status === "SETTLED") {
+    const result = await confirmGatewayBatch(externalId, null);
+    return Response.json(result);
+  }
+
+  if (status === "EXPIRED") {
+    await db
+      .update(payments)
+      .set({
+        status: "rejected",
+        rejected_at: new Date(),
+        reject_reason: "Pembayaran Xendit kedaluwarsa",
+      })
+      .where(
+        and(
+          eq(payments.batch_receipt_number, externalId),
+          eq(payments.status, "pending"),
+          isNull(payments.deleted_at),
+        ),
+      );
+    return Response.json({ ok: true, expired: true });
+  }
+
+  return Response.json({ ok: true, ignored: true, status });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
@@ -174,6 +238,9 @@ export default {
 
       const proofResponse = await handleProofRequest(request, resolvedEnv);
       if (proofResponse) return proofResponse;
+
+      const xenditResponse = await handleXenditWebhook(request);
+      if (xenditResponse) return xenditResponse;
 
       const cronResponse = await handleCronRequest(request, resolvedEnv);
       if (cronResponse) return cronResponse;

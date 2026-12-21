@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
+import { ParentMobileProfileView } from "@/components/parent/ParentMobileProfileView";
+import { useParentPortal } from "@/contexts/ParentPortalContext";
 import { useAuth } from "@/lib/useAuth";
 import { updateProfile } from "@/lib/auth-functions";
 import { fileToDataUrl } from "@/lib/proof";
@@ -62,6 +64,7 @@ function FieldLabel({ icon: Icon, children }: { icon: typeof Mail; children: Rea
 function ProfilePage() {
   const navigate = useNavigate();
   const { user, role, isAdmin, loading } = useAuth();
+  const { isMobileLayout } = useParentPortal();
   const [form, setForm] = useState({
     username: "",
     full_name: "",
@@ -183,6 +186,14 @@ function ProfilePage() {
     },
   ];
 
+  if (!isAdmin && isMobileLayout) {
+    return (
+      <AppShell role="parent" title="Profile" user={user}>
+        <ParentMobileProfileView />
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell
       role={role === "superadmin" ? "superadmin" : isAdmin ? "admin" : "parent"}
@@ -190,7 +201,7 @@ function ProfilePage() {
       description="Kelola informasi dan keamanan akun Anda"
       user={user}
     >
-      <div className="mx-auto max-w-5xl space-y-6 animate-fade-in">
+      <div className="mx-auto w-full min-w-0 max-w-5xl space-y-6 animate-fade-in">
         {/* ── Header Bar (PPDB Profile Pattern) ── */}
         <div className="flex items-center gap-3">
           <Button
@@ -215,7 +226,7 @@ function ProfilePage() {
           className="grid gap-6 lg:grid-cols-[320px_1fr]"
         >
           {/* ── Left Column: Identity Card ── */}
-          <aside className="space-y-6">
+          <aside className="min-w-0 space-y-6">
             <Card className="overflow-hidden shadow-sm">
               <CardContent className="px-5 pt-6 pb-5">
                 <div className="flex justify-center">
@@ -265,7 +276,7 @@ function ProfilePage() {
           </aside>
 
           {/* ── Right Column: Form Sections ── */}
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <SectionCard
               title="Informasi Profile"
               description="Data dasar akun Anda yang tampil di sistem."

@@ -52,6 +52,14 @@ import { MAX_EMAIL, MAX_NAME, isValidPhone, onlyPhoneChars } from "@/lib/validat
 
 export const Route = createFileRoute("/_authenticated/pengguna")({
   ssr: false,
+  loader: ({ context }) => {
+    if (context.user?.isSuperadmin) {
+      void context.queryClient.prefetchQuery({
+        queryKey: ["staff-users"],
+        queryFn: () => listStaff(),
+      });
+    }
+  },
   head: () => ({
     meta: [
       { title: "Pengguna — PayPTD" },

@@ -3,8 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
   FileText,
+  History,
   LayoutDashboard,
   PieChart,
+  QrCode,
   Receipt,
   Settings,
   TrendingDown,
@@ -12,13 +14,17 @@ import {
   Users,
   UserSquare2,
 } from "lucide-react";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { API_BASE } from "@/api/client";
 import { BRAND_ASSETS } from "@/lib/brand";
 import { logout, type AuthUser } from "@/lib/auth-functions";
+import { isMobileAppContext } from "@/lib/mobile-app";
 import { setToken } from "@/lib/session";
 import { currentSemester } from "@/lib/semester";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { ParentMobileShell } from "@/components/parent/ParentMobileShell";
+import { ParentStudentSelector } from "@/components/parent/ParentStudentSelector";
+import { ParentPortalProvider } from "@/contexts/ParentPortalContext";
 import type {
   DashboardLinkComponent,
   DashboardNavGroup,
@@ -43,7 +49,9 @@ const superadminNav: Item[] = [...adminNav, { to: "/pengguna", label: "Pengguna"
 
 const parentNav: Item[] = [
   { to: "/beranda", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/pembayaran", label: "Riwayat", icon: Receipt },
+  { to: "/tagihan", label: "Tagihan", icon: FileText },
+  { to: "/bayar", label: "Bayar", icon: QrCode },
+  { to: "/pembayaran", label: "History", icon: History },
 ];
 
 const dialogLabel: Record<string, string> = {
@@ -67,6 +75,31 @@ const RouterDashboardLink: DashboardLinkComponent = ({
 
 const InsideAppShellContext = createContext(false);
 
+function useParentMobileMode(enabled: boolean): boolean {
+  const [isMobile, setIsMobile] = useState(() => {
+    if (!enabled || typeof window === "undefined") return false;
+    return isMobileAppContext() || window.innerWidth < 768;
+  });
+
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") {
+      setIsMobile(false);
+      return;
+    }
+    const check = () => setIsMobile(isMobileAppContext() || window.innerWidth < 768);
+    check();
+    const mql = window.matchMedia("(max-width: 767px)");
+    mql.addEventListener("change", check);
+    window.addEventListener("resize", check);
+    return () => {
+      mql.removeEventListener("change", check);
+      window.removeEventListener("resize", check);
+    };
+  }, [enabled]);
+
+  return isMobile;
+}
+
 type AppShellProps = {
   role: "superadmin" | "admin" | "parent";
   title?: string;
@@ -89,8 +122,19 @@ function AppShellInner({ role, breadcrumb, actions, user, children }: AppShellPr
   const navigate = useNavigate();
   const qc = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isParentMobile = useParentMobileMode(role === "parent");
   const items = role === "parent" ? parentNav : role === "superadmin" ? superadminNav : adminNav;
   const semester = currentSemester();
+
+  if (role === "parent" && isParentMobile) {
+    return (
+      <ParentPortalProvider userId={user?.id} isMobileLayout={true}>
+        <ParentMobileShell>
+          <InsideAppShellContext.Provider value={true}>{children}</InsideAppShellContext.Provider>
+        </ParentMobileShell>
+      </ParentPortalProvider>
+    );
+  }
 
   const activeFor = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -121,7 +165,17 @@ function AppShellInner({ role, breadcrumb, actions, user, children }: AppShellPr
         ? `SPP Admin · ${semester.label}`
         : `Portal Wali · ${semester.label}`;
 
-  return (
+  const desktopHeaderRight =
+    role === "parent" ? (
+      <div className="flex items-center gap-2">
+        <ParentStudentSelector />
+        {actions}
+      </div>
+    ) : actions ? (
+      <div className="flex items-center gap-2">{actions}</div>
+    ) : undefined;
+
+  const shellContent = (
     <DashboardShell
       brand={{
         name: "PTDARRAHMAN",
@@ -145,9 +199,19 @@ function AppShellInner({ role, breadcrumb, actions, user, children }: AppShellPr
       onProfile={() => void navigate({ to: "/profil" })}
       onLogout={signOut}
       showViewSite={false}
-      headerRight={actions ? <div className="flex items-center gap-2">{actions}</div> : undefined}
+      headerRight={desktopHeaderRight}
     >
       <InsideAppShellContext.Provider value={true}>{children}</InsideAppShellContext.Provider>
     </DashboardShell>
   );
+
+  if (role === "parent") {
+    return (
+      <ParentPortalProvider userId={user?.id} isMobileLayout={false}>
+        {shellContent}
+      </ParentPortalProvider>
+    );
+  }
+
+  return shellContent;
 }

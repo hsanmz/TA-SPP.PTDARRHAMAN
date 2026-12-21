@@ -116,4 +116,29 @@ describe("HTTP ENDPOINT, SSR & ROUTING AUDIT", () => {
       expect(typeof json.generated).toBe("number");
     });
   });
+
+  describe("Xendit Payment Gateway Webhook Security (/api/webhooks/xendit)", () => {
+    it("Rejects non-POST HTTP methods with 405 Method Not Allowed", async () => {
+      const getReq = new Request("http://localhost/api/webhooks/xendit", { method: "GET" });
+      const res = await worker.default.fetch(getReq, env, ctx);
+      expect(res.status).toBe(405);
+    });
+
+    it("Rejects webhook requests with invalid callback token when configured", async () => {
+      const postReq = new Request("http://localhost/api/webhooks/xendit", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-callback-token": "wrong-token",
+        },
+        body: JSON.stringify({ external_id: "XND-TEST", status: "PAID" }),
+      });
+      const res = await worker.default.fetch(
+        postReq,
+        { ...env, XENDIT_WEBHOOK_TOKEN: "valid-xendit-token" },
+        ctx,
+      );
+      expect(res.status).toBe(401);
+    });
+  });
 });

@@ -14,7 +14,14 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { chunkArray, db, withTransaction } from "@/lib/db/client";
-import { events, invoices, payments, sppSettings, students } from "../../../drizzle/schema";
+import {
+  events,
+  invoices,
+  parents,
+  payments,
+  sppSettings,
+  students,
+} from "../../../drizzle/schema";
 import { requireAdmin } from "@/lib/backend/auth";
 import { sppAmountForStudent } from "@/lib/backend/spp";
 
@@ -102,7 +109,7 @@ export const createNonSppInvoice = createServerFn({ method: "POST" })
         ? data.min_installment
         : null;
 
-    for (const batch of chunkArray(targetIds, 5)) {
+    for (const batch of chunkArray(targetIds, 9)) {
       await db.insert(invoices).values(
         batch.map((studentId) => ({
           id: crypto.randomUUID(),
@@ -451,19 +458,114 @@ export const listGroupedInvoices = createServerFn({ method: "POST" })
       conds.push(inArray(invoices.type, ["non_spp", "event"]));
     }
 
-    const allRows = await db
-      .select()
-      .from(invoices)
-      .where(and(...conds))
-      .orderBy(desc(invoices.created_at))
-      .all();
+    const groupKeyExpr = sql<string>`CASE WHEN ${invoices.type} = 'event' THEN 'event:' || coalesce(${invoices.event_id}, ${invoices.id}) WHEN ${invoices.type} = 'non_spp' THEN 'non_spp:' || coalesce(${invoices.group_id}, ${invoices.id}) ELSE 'spp:' || ${invoices.id} END`;
+    const groupIdExpr = sql<string>`CASE WHEN ${invoices.type} = 'event' THEN coalesce(${invoices.event_id}, ${invoices.id}) WHEN ${invoices.type} = 'non_spp' THEN coalesce(${invoices.group_id}, ${invoices.id}) ELSE ${invoices.id} END`;
 
-    const studentIds = Array.from(new Set(allRows.map((r) => r.student_id)));
+    const q = data.search?.trim().toLowerCase() ?? "";
+    const hasSearch = q.length > 0;
+    const pattern = `%${q}%`;
+
+    const baseSelect = {
+      id: groupIdExpr,
+      type: invoices.type,
+      title: invoices.title,
+      description: invoices.description,
+      unitAmount: invoices.amount,
+      totalTarget: sql<number>`coalesce(sum(${invoices.amount}), 0)`,
+      totalPaid: sql<number>`coalesce(sum(${invoices.paid_amount}), 0)`,
+      studentCount: sql<number>`count(*)`,
+      paidCount: sql<number>`coalesce(sum(case when ${invoices.status} = 'paid' then 1 else 0 end), 0)`,
+      partialCount: sql<number>`coalesce(sum(case when ${invoices.status} = 'partial' then 1 else 0 end), 0)`,
+      unpaidCount: sql<number>`coalesce(sum(case when ${invoices.status} = 'unpaid' then 1 else 0 end), 0)`,
+      cancelledCount: sql<number>`coalesce(sum(case when ${invoices.status} = 'cancelled' then 1 else 0 end), 0)`,
+      due_date: invoices.due_date,
+      allow_installment: invoices.allow_installment,
+      min_installment: invoices.min_installment,
+      deletedAtMs: sql<number | null>`max(${invoices.deleted_at})`,
+      createdAtMs: sql<number>`max(${invoices.created_at})`,
+      student_id: sql<string>`min(${invoices.student_id})`,
+    };
+
+    const groupedRows = hasSearch
+      ? await db
+          .select(baseSelect)
+          .from(invoices)
+          .leftJoin(students, eq(invoices.student_id, students.id))
+          .where(and(...conds))
+          .groupBy(groupKeyExpr)
+          .having(
+            sql`max(case when lower(${invoices.title}) like ${pattern} or lower(coalesce(${invoices.description}, '')) like ${pattern} or lower(coalesce(${students.full_name}, '')) like ${pattern} or lower(coalesce(${students.nis}, '')) like ${pattern} or lower(coalesce(${students.class_name}, '')) like ${pattern} then 1 else 0 end) = 1`,
+          )
+          .orderBy(desc(sql`max(${invoices.created_at})`))
+          .all()
+      : await db
+          .select(baseSelect)
+          .from(invoices)
+          .where(and(...conds))
+          .groupBy(groupKeyExpr)
+          .orderBy(desc(sql`max(${invoices.created_at})`))
+          .all();
+
+    const filtered: Array<
+      (typeof groupedRows)[number] & {
+        isGroup: boolean;
+        totalTargetNum: number;
+        totalPaidNum: number;
+        progressPct: number;
+        status: GroupedInvoiceRow["status"];
+      }
+    > = [];
+
+    for (const r of groupedRows) {
+      const isGroup = r.type !== "spp";
+      const studentCount = Number(r.studentCount);
+      const paidCount = Number(r.paidCount);
+      const partialCount = Number(r.partialCount);
+      const cancelledCount = Number(r.cancelledCount);
+      const totalTargetNum = Number(r.totalTarget);
+      const totalPaidNum = Number(r.totalPaid);
+
+      let status: GroupedInvoiceRow["status"];
+      if (cancelledCount === studentCount) {
+        status = "cancelled";
+      } else if (paidCount === studentCount) {
+        status = "paid";
+      } else if (paidCount === 0 && partialCount === 0) {
+        status = "unpaid";
+      } else {
+        status = "partial";
+      }
+
+      if (data.status !== "all" && data.status !== "archived" && status !== data.status) {
+        continue;
+      }
+
+      const progressPct =
+        totalTargetNum > 0 ? Math.min(100, Math.round((totalPaidNum / totalTargetNum) * 100)) : 0;
+
+      filtered.push({
+        ...r,
+        isGroup,
+        totalTargetNum,
+        totalPaidNum,
+        progressPct,
+        status,
+      });
+    }
+
+    const total = filtered.length;
+    const offset = (data.page - 1) * data.pageSize;
+    const pageSlice = filtered.slice(offset, offset + data.pageSize);
+
+    // Fetch student info ONLY for single-student SPP rows in the current page slice
+    const sppStudentIds = Array.from(
+      new Set(pageSlice.filter((r) => !r.isGroup).map((r) => r.student_id)),
+    );
     const studentRows =
-      studentIds.length > 0
+      sppStudentIds.length > 0
         ? (
             await Promise.all(
-              chunkArray(studentIds, 50).map((batch) =>
+              chunkArray(sppStudentIds, 50).map((batch) =>
                 db
                   .select({
                     id: students.id,
@@ -480,115 +582,80 @@ export const listGroupedInvoices = createServerFn({ method: "POST" })
         : [];
     const studentMap = new Map(studentRows.map((s) => [s.id, s]));
 
-    const groups = new Map<string, Array<typeof invoices.$inferSelect>>();
-    for (const row of allRows) {
-      const key =
-        row.type === "event"
-          ? `event:${row.event_id ?? row.id}`
-          : row.type === "non_spp"
-            ? `non_spp:${row.group_id ?? row.id}`
-            : `spp:${row.id}`;
-      const list = groups.get(key);
-      if (list) list.push(row);
-      else groups.set(key, [row]);
-    }
-
-    const q = data.search?.trim().toLowerCase() ?? "";
-    const aggregated: GroupedInvoiceRow[] = [];
-
-    for (const items of groups.values()) {
-      const first = items[0]!;
-      const isGroup = first.type !== "spp";
-      const totalTarget = items.reduce((sum, r) => sum + r.amount, 0);
-      const totalPaid = items.reduce((sum, r) => sum + r.paid_amount, 0);
-      const progressPct =
-        totalTarget > 0 ? Math.min(100, Math.round((totalPaid / totalTarget) * 100)) : 0;
-      const paidCount = items.filter((r) => r.status === "paid").length;
-      const partialCount = items.filter((r) => r.status === "partial").length;
-      const unpaidCount = items.filter((r) => r.status === "unpaid").length;
-      const cancelledCount = items.filter((r) => r.status === "cancelled").length;
-
-      let status: GroupedInvoiceRow["status"];
-      if (!isGroup) {
-        status = first.status as GroupedInvoiceRow["status"];
-      } else if (cancelledCount === items.length) {
-        status = "cancelled";
-      } else if (paidCount === items.length) {
-        status = "paid";
-      } else if (paidCount === 0 && partialCount === 0) {
-        status = "unpaid";
-      } else {
-        status = "partial";
-      }
-
-      if (data.status !== "all" && data.status !== "archived" && status !== data.status) {
-        continue;
-      }
-
-      const firstStudent = !isGroup ? studentMap.get(first.student_id) : undefined;
-      if (q) {
-        const titleMatch =
-          first.title.toLowerCase().includes(q) ||
-          (first.description ?? "").toLowerCase().includes(q);
-        const studentMatch = items.some((r) => {
-          const st = studentMap.get(r.student_id);
-          return (
-            st &&
-            (st.full_name.toLowerCase().includes(q) ||
-              st.nis.toLowerCase().includes(q) ||
-              (st.class_name ?? "").toLowerCase().includes(q))
-          );
-        });
-        if (!titleMatch && !studentMatch) continue;
-      }
-
-      aggregated.push({
-        id:
-          first.type === "event"
-            ? (first.event_id ?? first.id)
-            : first.type === "non_spp"
-              ? (first.group_id ?? first.id)
-              : first.id,
-        isGroup,
-        type: first.type as GroupedInvoiceRow["type"],
-        title: first.title,
-        description: first.description,
-        unitAmount: first.amount,
-        totalTarget,
-        totalPaid,
-        progressPct,
-        studentCount: items.length,
-        paidCount,
-        partialCount,
-        unpaidCount,
-        status,
-        due_date: first.due_date,
-        allow_installment: first.allow_installment,
-        min_installment: first.min_installment,
-        deleted_at: first.deleted_at,
-        created_at: first.created_at,
-        student_id: isGroup ? null : first.student_id,
+    const rows: GroupedInvoiceRow[] = pageSlice.map((r) => {
+      const firstStudent = !r.isGroup ? studentMap.get(r.student_id) : undefined;
+      return {
+        id: r.id,
+        isGroup: r.isGroup,
+        type: r.type as GroupedInvoiceRow["type"],
+        title: r.title,
+        description: r.description,
+        unitAmount: Number(r.unitAmount),
+        totalTarget: r.totalTargetNum,
+        totalPaid: r.totalPaidNum,
+        progressPct: r.progressPct,
+        studentCount: Number(r.studentCount),
+        paidCount: Number(r.paidCount),
+        partialCount: Number(r.partialCount),
+        unpaidCount: Number(r.unpaidCount),
+        status: r.status,
+        due_date: r.due_date,
+        allow_installment: Boolean(r.allow_installment),
+        min_installment: r.min_installment != null ? Number(r.min_installment) : null,
+        deleted_at: r.deletedAtMs != null ? new Date(Number(r.deletedAtMs)) : null,
+        created_at: new Date(Number(r.createdAtMs)),
+        student_id: r.isGroup ? null : r.student_id,
         student_name: firstStudent?.full_name ?? null,
         student_nis: firstStudent?.nis ?? null,
         class_name: firstStudent?.class_name ?? null,
-      });
-    }
-
-    const total = aggregated.length;
-    const offset = (data.page - 1) * data.pageSize;
-    const rows = aggregated.slice(offset, offset + data.pageSize);
+      };
+    });
 
     const summary = {
       totalCount: total,
-      unpaidOrPartialCount: aggregated.filter(
-        (r) => r.status === "unpaid" || r.status === "partial",
-      ).length,
-      paidCount: aggregated.filter((r) => r.status === "paid").length,
-      totalTarget: aggregated.reduce((sum, r) => sum + r.totalTarget, 0),
+      unpaidOrPartialCount: filtered.filter((r) => r.status === "unpaid" || r.status === "partial")
+        .length,
+      paidCount: filtered.filter((r) => r.status === "paid").length,
+      totalTarget: filtered.reduce((sum, r) => sum + r.totalTargetNum, 0),
     };
 
     return { rows, total, summary };
   });
+
+export const getArchiveCounts = createServerFn({ method: "GET" }).handler(async () => {
+  await requireAdmin();
+  const groupKeyExpr = sql<string>`CASE WHEN ${invoices.type} = 'event' THEN 'event:' || coalesce(${invoices.event_id}, ${invoices.id}) WHEN ${invoices.type} = 'non_spp' THEN 'non_spp:' || coalesce(${invoices.group_id}, ${invoices.id}) ELSE 'spp:' || ${invoices.id} END`;
+
+  const [invRow, studRow, parentRow, voidedRow] = await Promise.all([
+    db
+      .select({ n: sql<number>`count(distinct ${groupKeyExpr})` })
+      .from(invoices)
+      .where(isNotNull(invoices.deleted_at))
+      .get(),
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(students)
+      .where(isNotNull(students.deleted_at))
+      .get(),
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(parents)
+      .where(isNotNull(parents.deleted_at))
+      .get(),
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(payments)
+      .where(and(eq(payments.status, "voided"), isNull(payments.deleted_at)))
+      .get(),
+  ]);
+
+  return {
+    invoicesCount: Number(invRow?.n ?? 0),
+    studentsCount: Number(studRow?.n ?? 0),
+    parentsCount: Number(parentRow?.n ?? 0),
+    voidedPaymentsCount: Number(voidedRow?.n ?? 0),
+  };
+});
 
 export const updateInvoiceGroup = createServerFn({ method: "POST" })
   .validator(
@@ -657,6 +724,11 @@ export const updateInvoiceGroup = createServerFn({ method: "POST" })
     const cleanDesc = data.description?.trim() || null;
     const cleanDue = data.due_date?.trim() || null;
 
+    const idsByStatus: Record<"paid" | "partial" | "unpaid", string[]> = {
+      paid: [],
+      partial: [],
+      unpaid: [],
+    };
     for (const inv of groupRows) {
       const nextStatus =
         inv.paid_amount >= data.amount
@@ -664,19 +736,29 @@ export const updateInvoiceGroup = createServerFn({ method: "POST" })
           : inv.paid_amount > 0
             ? ("partial" as const)
             : ("unpaid" as const);
-      await db
-        .update(invoices)
-        .set({
-          title: cleanTitle,
-          description: cleanDesc,
-          amount: data.amount,
-          due_date: cleanDue,
-          allow_installment: data.allow_installment,
-          min_installment: minInst,
-          status: nextStatus,
-        })
-        .where(eq(invoices.id, inv.id));
+      idsByStatus[nextStatus].push(inv.id);
     }
+
+    await withTransaction(async (tx) => {
+      for (const nextStatus of ["paid", "partial", "unpaid"] as const) {
+        const ids = idsByStatus[nextStatus];
+        if (ids.length === 0) continue;
+        for (const batch of chunkArray(ids, 50)) {
+          await tx
+            .update(invoices)
+            .set({
+              title: cleanTitle,
+              description: cleanDesc,
+              amount: data.amount,
+              due_date: cleanDue,
+              allow_installment: data.allow_installment,
+              min_installment: minInst,
+              status: nextStatus,
+            })
+            .where(inArray(invoices.id, batch));
+        }
+      }
+    });
 
     const eventIds = Array.from(
       new Set(groupRows.map((r) => r.event_id).filter((id): id is string => Boolean(id))),

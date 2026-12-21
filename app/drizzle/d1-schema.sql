@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS `bill_categories` (
 	`created_at` integer NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS `expenses_spent_at_idx` ON `expenses` (`spent_at`);
+
 CREATE UNIQUE INDEX IF NOT EXISTS `bill_categories_code_unique` ON `bill_categories` (`code`);
 CREATE INDEX IF NOT EXISTS `bill_categories_active_idx` ON `bill_categories` (`is_active`);
 
@@ -61,6 +63,8 @@ CREATE TABLE IF NOT EXISTS `events` (
 	`created_at` integer NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS `expenses_spent_at_idx` ON `expenses` (`spent_at`);
+
 CREATE INDEX IF NOT EXISTS `events_deleted_idx` ON `events` (`deleted_at`);
 
 CREATE TABLE IF NOT EXISTS `expenses` (
@@ -72,6 +76,8 @@ CREATE TABLE IF NOT EXISTS `expenses` (
 	`note` text,
 	`created_at` integer NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS `expenses_spent_at_idx` ON `expenses` (`spent_at`);
 
 CREATE TABLE IF NOT EXISTS `students` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -92,6 +98,7 @@ CREATE TABLE IF NOT EXISTS `students` (
 CREATE UNIQUE INDEX IF NOT EXISTS `students_nis_unique` ON `students` (`nis`);
 CREATE INDEX IF NOT EXISTS `students_status_deleted_idx` ON `students` (`status`,`deleted_at`);
 CREATE INDEX IF NOT EXISTS `students_class_idx` ON `students` (`class_name`);
+CREATE INDEX IF NOT EXISTS `students_deleted_name_idx` ON `students` (`deleted_at`,`full_name`);
 
 CREATE TABLE IF NOT EXISTS `parents` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -108,6 +115,7 @@ CREATE TABLE IF NOT EXISTS `parents` (
 
 CREATE INDEX IF NOT EXISTS `parents_user_idx` ON `parents` (`user_id`);
 CREATE INDEX IF NOT EXISTS `parents_username_idx` ON `parents` (`username`);
+CREATE INDEX IF NOT EXISTS `parents_deleted_name_idx` ON `parents` (`deleted_at`,`full_name`);
 
 CREATE TABLE IF NOT EXISTS `parent_students` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -119,6 +127,7 @@ CREATE TABLE IF NOT EXISTS `parent_students` (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS `parent_students_parent_student_uq` ON `parent_students` (`parent_id`,`student_id`);
+CREATE INDEX IF NOT EXISTS `parent_students_student_idx` ON `parent_students` (`student_id`);
 
 CREATE TABLE IF NOT EXISTS `spp_settings` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -132,6 +141,8 @@ CREATE TABLE IF NOT EXISTS `spp_settings` (
 	`active` integer DEFAULT true NOT NULL,
 	`created_at` integer NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS `expenses_spent_at_idx` ON `expenses` (`spent_at`);
 
 CREATE TABLE IF NOT EXISTS `invoices` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -162,6 +173,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS `invoices_spp_unique` ON `invoices` (`student_
 CREATE UNIQUE INDEX IF NOT EXISTS `invoices_event_unique` ON `invoices` (`student_id`,`event_id`) WHERE "invoices"."type" = 'event';
 CREATE INDEX IF NOT EXISTS `invoices_student_deleted_idx` ON `invoices` (`student_id`,`deleted_at`);
 CREATE INDEX IF NOT EXISTS `invoices_type_period_idx` ON `invoices` (`type`,`period_year`,`period_month`,`deleted_at`);
+CREATE INDEX IF NOT EXISTS `invoices_group_idx` ON `invoices` (`group_id`,`deleted_at`);
+CREATE INDEX IF NOT EXISTS `invoices_event_idx` ON `invoices` (`event_id`,`deleted_at`);
 CREATE INDEX IF NOT EXISTS `invoices_status_idx` ON `invoices` (`status`,`deleted_at`);
 
 CREATE TABLE IF NOT EXISTS `payments` (
@@ -175,6 +188,7 @@ CREATE TABLE IF NOT EXISTS `payments` (
 	`proof_url` text,
 	`note` text,
 	`receipt_number` text,
+	`batch_receipt_number` text,
 	`paid_by` text,
 	`confirmed_by` text,
 	`confirmed_at` integer,
@@ -199,6 +213,7 @@ CREATE INDEX IF NOT EXISTS `payments_invoice_created_idx` ON `payments` (`invoic
 CREATE INDEX IF NOT EXISTS `payments_status_deleted_idx` ON `payments` (`status`,`deleted_at`,`created_at`);
 CREATE INDEX IF NOT EXISTS `payments_student_idx` ON `payments` (`student_id`,`created_at`);
 CREATE INDEX IF NOT EXISTS `payments_paidby_pending_idx` ON `payments` (`paid_by`,`status`);
+CREATE INDEX IF NOT EXISTS `payments_batch_receipt_idx` ON `payments` (`batch_receipt_number`);
 
 CREATE TABLE IF NOT EXISTS `school_settings` (
 	`id` integer PRIMARY KEY DEFAULT 1 NOT NULL,
@@ -217,3 +232,5 @@ CREATE TABLE IF NOT EXISTS `payment_proofs` (
 	`image_data` text NOT NULL,
 	`created_at` integer NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS `expenses_spent_at_idx` ON `expenses` (`spent_at`);

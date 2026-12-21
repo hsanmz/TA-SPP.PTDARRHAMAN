@@ -61,6 +61,7 @@ Sistem menggunakan **Drizzle ORM** dengan arsitektur **Cloudflare D1 Native Data
 
 - **Tagihan Terpadu (Non-SPP Multi-Siswa/Per-Kelas & Event)**: Pembuatan tagihan Non-SPP (pilih 1 siswa, per kelas, atau banyak siswa sekaligus) dan Event (seluruh santri aktif atau pilih per kelas) dipusatkan di menu `/tagihan`, terhubung dengan **Kategori Tagihan** aktif dari Pengaturan (auto-fill judul & nominal default), lengkap dengan opsi cicilan dan minimal cicilan. Pada daftar `/tagihan`, tagihan Non-SPP dan Event dikelompokkan 1 baris per grup/event (klik baris untuk membuka halaman monitoring).
 - **Monitoring Tagihan (`/tagihan/$tagihanId`)**: Halaman khusus untuk memantau progres pelunasan tagihan Non-SPP & Event per santri beserta CTA tab **Riwayat Pembayaran**. Klik baris nama santri di halaman monitoring untuk melihat modal riwayat pembayaran santri tersebut pada tagihan terkait.
+- **Kuitansi Gabungan (1 Transaksi = 1 Kuitansi)**: Saat mencatat pembayaran multi-bulan SPP atau multi-tagihan via `recordBatchPayment`, sistem menerbitkan `batch_receipt_number` bersama untuk seluruh item dalam transaksi tersebut (di samping `receipt_number` per tagihan) sehingga seluruh rincian item dapat dibuka, dicetak, dan dikirim ke WhatsApp dalam satu kuitansi gabungan (`/kuitansi/$nomor`).
 
 ### Variabel Lingkungan (`.env`)
 
@@ -76,6 +77,10 @@ APP_URL="https://payptd.hugoedmoundo.workers.dev"
 
 # Penyimpanan Bukti Bayar (Cloudinary) — Opsional, agar D1 tidak terbebani gambar base64
 CLOUDINARY_URL=""
+
+# Payment Gateway Xendit (Portal Wali Santri) — Kosongkan untuk mode simulasi lokal
+XENDIT_SECRET_KEY=""
+XENDIT_WEBHOOK_TOKEN=""
 ```
 
 ### Deployment Produksi (Cloudflare Workers)
@@ -84,9 +89,11 @@ Seluruh perintah `wrangler` harus dijalankan dari direktori `app/` (tempat `wran
 
 ```sh
 cd app
-bunx wrangler secret put FONNTE_TOKEN     # Masukkan token device Fonnte
-bunx wrangler secret put CLOUDINARY_URL   # Masukkan cloudinary://<api_key>:<api_secret>@<cloud_name>
-bun run deploy                            # Vite build + wrangler deploy
+bunx wrangler secret put FONNTE_TOKEN           # Masukkan token device Fonnte
+bunx wrangler secret put CLOUDINARY_URL         # Masukkan cloudinary://<api_key>:<api_secret>@<cloud_name>
+bunx wrangler secret put XENDIT_SECRET_KEY      # Masukkan secret key Xendit
+bunx wrangler secret put XENDIT_WEBHOOK_TOKEN   # Masukkan callback verification token Xendit
+bun run deploy                                  # Vite build + wrangler deploy
 ```
 
 ### Aplikasi Mobile Android (Capacitor APK) & Landing Page
@@ -94,8 +101,9 @@ bun run deploy                            # Vite build + wrangler deploy
 - **Landing Page Khusus Mobile Web (`/`)**: Saat diakses dari **browser web mobile**, `/` menampilkan landing page unduhan APK beserta tombol alternatif **Masuk Portal Web** menuju `/auth`. (Untuk pratinjau dari desktop, gunakan `/?landing=1`).
 - **Auto-Skip di Desktop & Aplikasi Mobile**: Saat diakses dari **browser desktop** (`!isMobileBrowser()`) maupun dari dalam **aplikasi mobile Android** (`isMobileAppContext()` via Capacitor native bridge, User-Agent `PayPTD-Mobile`, `display-mode: standalone`, atau `?app=1`), `/` otomatis melewati landing page dan langsung mengarahkan pengguna ke `/auth` (atau `/beranda` jika sudah login).
 - **Sinkronisasi & Build APK**:
+  - Prasyarat toolchain Capacitor 9 (`@capacitor/cli` `9.2.0`): **Node.js >= 24 LTS**, **Bun**, **JDK 21**, dan **Android SDK API 37** (`compileSdkVersion = 37`, `minSdkVersion = 26`, Gradle `9.8.2`, AGP `9.4.1`).
   - Jalankan `bun run cap:sync` dari `app/` setelah mengubah `capacitor.config.ts`.
-  - Build APK dapat dilakukan melalui Android Studio (`bun run cap:open`) atau GitHub Actions workflow `.github/workflows/android-apk.yml`.
+  - Build APK dapat dilakukan melalui Android Studio (`bun run cap:open`), `./gradlew assembleDebug` di `app/android/`, atau GitHub Actions workflow `.github/workflows/android-apk.yml`.
   - Untuk menyajikan file APK langsung dari landing page, letakkan hasil build di `app/public/downloads/payptd-arrahman.apk`.
 
 ### Menjalankan Aplikasi
@@ -112,8 +120,12 @@ bun run db:apply
 # 3. Seed akun awal & profil sekolah
 bun run seed
 
-# 4. Jalankan server pengembangan
+# 4. Jalankan server pengembangan (buka http://localhost:5173 sesuai output Local di terminal)
+#    Catatan WSL2 (/mnt/c): boot awal vite dev bisa memakan waktu ~1-2 menit sebelum port siap.
 bun run dev
+
+# Alternatif cepat untuk menguji bundle produksi secara lokal (setelah `bun run build`):
+bun run preview
 
 # 5. Jalankan automated test suite (Unit, Scenario, HTTP SSR, Performance Benchmark)
 bun run test
@@ -166,7 +178,7 @@ Sistem mengadopsi 100% design system dan komponen antarmuka dari **Project PPDB*
    - **Dashboard Utama (`/beranda`)**: Identik dengan `AdminDashboardPage.tsx` di `apps/ppdb`, menggunakan `PageHeaderCard` berblok metrik dinamis (Semester Aktif, Status Kas dengan pulse dot, Santri Terdaftar), 4 kolom `StatCard`, Bento Grid grafik 6 bulan `GrowthChartCard` & alert `AttentionCard`, serta baris distribusi 3 kolom.
 6. **Paritas Desain UI Seluruh Halaman Operasional (Project PPDB Standards)**:
    - **Kuitansi Resmi (`/kuitansi/$nomor`)**: Menggunakan `OfficialReceiptCard` berformat **ISO A5 Landscape (`210mm × 148mm`)** layaknya kuitansi resmi Indonesia lengkap dengan kop lembaga, watermark logo wordmark pesantren (`/logo.png`), baris *Sudah terima dari*, *Uang sejumlah (terbilang)*, *Untuk pembayaran*, kotak *Jumlah*, pengesahan bagian keuangan, QR code verifikasi langsung, serta toolbar aksi di bagian atas (Kembali, Cetak A5, WhatsApp, Salin Link).
-   - **Navigasi SPA Persisten & Hemat Kuota**: `AppShell` dirender persisten di layout `/_authenticated` (`route.tsx`), pengecekan sesi `me()` dan query tabel di-cache oleh React Query (`staleTime: 2–5 menit`) tanpa polling latar belakang 15 detik maupun double-navigation, sehingga perpindahan halaman instan.
+   - **Navigasi SPA Persisten & Hemat Kuota**: `AppShell` dirender persisten di layout `/_authenticated` (`route.tsx`), pengecekan sesi `me()` dan query tabel di-cache oleh React Query (`staleTime: 2–5 menit`) tanpa polling latar belakang 15 detik maupun double-navigation. Seluruh rute utama dilengkapi parallel `loader` prefetching (saat intent hover dan pasca-login), lazy loading library chart (`recharts`) & data dropdown modal, agregasi SQL langsung (`GROUP BY` / `SUM` / `COUNT`) pada `adminDashboardData`, `listPayments`, `listGroupedInvoices`, dan `getReportSummary`, operasi batch untuk `generateSppForPeriod` / `updateInvoiceGroup` / `importStudents`, serta indeks komposit D1/SQLite (`invoices_group_idx`, `invoices_event_idx`, `expenses_spent_at_idx`, `students_deleted_name_idx`, `parents_deleted_name_idx`, `parent_students_student_idx`) sehingga perpindahan halaman dan respons API tetap cepat.
    - **Manajemen Tagihan (`/tagihan`, `/tagihan/$tagihanId`)**: Daftar Non-SPP & Event dikelompokkan 1 baris per grup/event (tanpa kolom aksi, tanpa scroll horizontal, dan tampilan kartu mobile). Klik baris membuka monitoring per santri & riwayat pembayaran beserta tombol Edit & Hapus; penghapusan melakukan hard delete jika belum ada pembayaran atau soft delete ke menu **Arsip** jika sudah ada pembayaran.
    - **Halaman Arsip & Pemulihan (`/arsip`)**: Menu khusus admin dengan 4 tab: **Tagihan** (`spp`, `non_spp`, `event`), **Siswa**, **Orang Tua**, dan **Pembayaran Dibatalkan** (`voided`). Penghapusan tagihan melakukan **hard delete** jika belum ada pembayaran `confirmed` maupun `voided`, dan **soft delete** jika sudah ada. Penghapusan siswa dan orang tua (berdasarkan santri terkait) melakukan **hard delete** jika belum memiliki kuitansi sah (`confirmed` + `receipt_number`) maupun pembayaran `voided`, serta **soft delete** ke arsip jika sudah ada. Pembayaran `voided` juga dapat dipulihkan kembali ke status `confirmed` melalui `restoreVoidedPayment` (dengan validasi sisa tagihan & `recalcInvoice`). Mengklik baris/item membuka modal detail arsip *read-only* langsung di halaman Arsip (daftar santri, riwayat pembayaran, kuitansi) tanpa berpindah ke halaman aktif, serta mendukung aksi **Pulihkan** (*restore*) dengan konfirmasi.
    - **Monitoring Pembayaran (`/pembayaran`)**: Tabel desktop rapi & kartu mobile bersih dengan tombol aksi langsung (`Bukti`, `Konfirmasi`, `Tolak`, `Kuitansi`, `Void`), filter status dan kanal dana (`Tunai`, `Transfer (Rekening)`, `Payment Gateway`), serta pemilih kanal **Tunai** atau **Transfer (Rekening)** saat admin mencatat pembayaran manual (Payment Gateway khusus transaksi otomatis/online).

@@ -9,7 +9,10 @@ import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageLoader } from "@/components/ui/page-loader";
-import OfficialReceiptCard, { type ReceiptData } from "@/components/shared/OfficialReceiptCard";
+import OfficialReceiptCard, {
+  type ReceiptData,
+  type ReceiptLineItem,
+} from "@/components/shared/OfficialReceiptCard";
 
 export const Route = createFileRoute("/kuitansi/$nomor")({
   head: ({ params }) => ({
@@ -29,6 +32,8 @@ export const Route = createFileRoute("/kuitansi/$nomor")({
 
 type Receipt = {
   receipt_number: string;
+  batch_receipt_number?: string | null;
+  is_batch?: boolean;
   amount: number;
   infaq_amount: number;
   method: string;
@@ -44,6 +49,7 @@ type Receipt = {
   invoice_paid_amount?: number | null;
   invoice_status?: string | null;
   confirmed_by_name?: string | null;
+  items?: ReceiptLineItem[] | null;
 };
 
 type SchoolIdentity = {
@@ -130,11 +136,16 @@ function Kuitansi() {
 
   const handleWhatsApp = () => {
     if (!shareUrl || !r) return;
+    const itemLines =
+      r.items && r.items.length > 1
+        ? `\nRincian:\n${r.items.map((i) => `• ${i.title}: Rp ${i.amount.toLocaleString("id-ID")}`).join("\n")}\n`
+        : "";
     const text = encodeURIComponent(
       `*KUITANSI RESMI AR-RAHMAN*\n\n` +
         `No. Kuitansi: *${r.receipt_number}*\n` +
         `Santri: ${r.student_name ?? "-"}\n` +
         `Keperluan: ${r.invoice_title ?? "-"}\n` +
+        itemLines +
         `Nominal: Rp ${total.toLocaleString("id-ID")}\n` +
         `Metode: ${paymentChannelReceiptLabel(r.method)}\n` +
         `Status: *${isLunas ? "LUNAS" : "TERVERIFIKASI (CICILAN)"}*\n\n` +
@@ -160,6 +171,7 @@ function Kuitansi() {
     is_paid: isLunas,
     note: r.note,
     confirmed_by_name: r.confirmed_by_name ?? null,
+    items: r.items ?? null,
     school: sekolah,
     financial_snapshot:
       remainingAfter != null
@@ -173,7 +185,7 @@ function Kuitansi() {
   };
 
   return (
-    <div className="relative min-h-dvh bg-ivory px-3 py-4 sm:px-5 sm:py-6 md:px-6 md:py-8 print:min-h-0 print:bg-white print:p-0">
+    <div className="relative min-h-dvh overflow-x-hidden bg-ivory px-3 py-4 sm:px-5 sm:py-6 md:px-6 md:py-8 print:min-h-0 print:overflow-visible print:bg-white print:p-0">
       {/* Paksa ukuran kertas cetak halaman kuitansi ini menjadi ISO A5 Landscape (210mm x 148mm) */}
       <style>{`@media print { @page { size: A5 landscape; margin: 0; } }`}</style>
 
@@ -189,7 +201,7 @@ function Kuitansi() {
             variant="ghost"
             size="sm"
             onClick={handleBack}
-            className="w-fit cursor-pointer gap-2 rounded-full px-2 text-muted-foreground hover:text-foreground md:px-3"
+            className="h-11 w-fit cursor-pointer gap-2 rounded-full px-3 text-muted-foreground hover:text-foreground md:h-9"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Kembali</span>
@@ -200,7 +212,7 @@ function Kuitansi() {
               size="sm"
               variant="outline"
               onClick={() => window.print()}
-              className="h-10 cursor-pointer justify-center gap-1 rounded-full px-1.5 text-[11px] shadow-xs whitespace-nowrap sm:px-3 sm:text-xs md:h-9 md:gap-1.5 md:px-3.5"
+              className="h-11 cursor-pointer justify-center gap-1 rounded-full px-1.5 text-[11px] shadow-xs whitespace-nowrap sm:px-3 sm:text-xs md:h-9 md:gap-1.5 md:px-3.5"
             >
               <Printer className="h-3.5 w-3.5 shrink-0" />
               <span>Cetak A5</span>
@@ -210,7 +222,7 @@ function Kuitansi() {
               size="sm"
               variant="outline"
               onClick={handleWhatsApp}
-              className="h-10 cursor-pointer justify-center gap-1 rounded-full border-emerald-300 px-1.5 text-[11px] text-emerald-700 shadow-xs whitespace-nowrap hover:bg-emerald-50 sm:px-3 sm:text-xs md:h-9 md:gap-1.5 md:px-3.5"
+              className="h-11 cursor-pointer justify-center gap-1 rounded-full border-emerald-300 px-1.5 text-[11px] text-emerald-700 shadow-xs whitespace-nowrap hover:bg-emerald-50 sm:px-3 sm:text-xs md:h-9 md:gap-1.5 md:px-3.5"
             >
               <MessageCircle className="h-3.5 w-3.5 shrink-0" />
               <span>WhatsApp</span>
@@ -220,7 +232,7 @@ function Kuitansi() {
               size="sm"
               variant="outline"
               onClick={handleCopyLink}
-              className="h-10 cursor-pointer justify-center gap-1 rounded-full px-1.5 text-[11px] shadow-xs whitespace-nowrap sm:px-3 sm:text-xs md:h-9 md:gap-1.5 md:px-3.5"
+              className="h-11 cursor-pointer justify-center gap-1 rounded-full px-1.5 text-[11px] shadow-xs whitespace-nowrap sm:px-3 sm:text-xs md:h-9 md:gap-1.5 md:px-3.5"
             >
               {copied ? (
                 <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
@@ -231,6 +243,26 @@ function Kuitansi() {
             </Button>
           </div>
         </div>
+
+        {/* Banner Kuitansi Gabungan jika ini kuitansi per-bulan dari transaksi batch */}
+        {!r.is_batch && r.batch_receipt_number && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-2 text-xs text-emerald-900 print:hidden">
+            <span>
+              Pembayaran ini bagian dari transaksi gabungan{" "}
+              <strong className="font-mono">{r.batch_receipt_number}</strong>.
+            </span>
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="h-7 rounded-full border-emerald-300 bg-white px-3 text-[11px] text-emerald-800 hover:bg-emerald-100"
+            >
+              <Link to="/kuitansi/$nomor" params={{ nomor: r.batch_receipt_number }}>
+                Buka Kuitansi Gabungan
+              </Link>
+            </Button>
+          </div>
+        )}
 
         {/* Dokumen Kuitansi Resmi A5 */}
         <OfficialReceiptCard receipt={receiptData} />

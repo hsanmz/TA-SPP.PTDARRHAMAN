@@ -168,6 +168,7 @@ function SiswaDetail() {
       );
       void qc.invalidateQueries({ queryKey: ["students"] });
       void qc.invalidateQueries({ queryKey: ["students-min"] });
+      void qc.invalidateQueries({ queryKey: ["archive-counts"] });
       void qc.invalidateQueries({ queryKey: ["students-archived"] });
       void qc.invalidateQueries({ queryKey: ["parents"] });
       void qc.invalidateQueries({ queryKey: ["parent-students"] });

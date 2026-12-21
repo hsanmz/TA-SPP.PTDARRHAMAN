@@ -942,4 +942,89 @@ describe("END-TO-END ACCOUNT MANAGEMENT & SCENARIOS AUDIT", () => {
       expect(void2.length).toBe(0);
     });
   });
+
+  // =========================================================================
+  // SCENARIO 13: Batch Transaction Receipt (1 Transaksi = 1 Kuitansi Gabungan)
+  // =========================================================================
+  describe("Scenario 13: Batch Transaction Receipt (batch_receipt_number)", () => {
+    it("Persists shared batch_receipt_number alongside per-month receipt_number and aggregates confirmed items", async () => {
+      const batchNo = "KWT-BATCH-TEST-001";
+      const invJan = await db
+        .insert(invoices)
+        .values({
+          student_id: student1Id,
+          type: "spp",
+          title: "SPP Januari 2027",
+          period_year: 2027,
+          period_month: 1,
+          amount: 450_000,
+          status: "unpaid",
+          created_at: new Date(),
+        })
+        .returning();
+      const invFeb = await db
+        .insert(invoices)
+        .values({
+          student_id: student1Id,
+          type: "spp",
+          title: "SPP Februari 2027",
+          period_year: 2027,
+          period_month: 2,
+          amount: 450_000,
+          status: "unpaid",
+          created_at: new Date(),
+        })
+        .returning();
+
+      await db.insert(payments).values([
+        {
+          invoice_id: invJan[0]!.id,
+          student_id: student1Id,
+          amount: 450_000,
+          infaq_amount: 50_000,
+          method: "cash",
+          status: "confirmed",
+          receipt_number: "KWT-ITEM-JAN-001",
+          batch_receipt_number: batchNo,
+          paid_by: adminUserId,
+          confirmed_by: adminUserId,
+          confirmed_at: new Date(),
+          created_at: new Date(),
+        },
+        {
+          invoice_id: invFeb[0]!.id,
+          student_id: student1Id,
+          amount: 450_000,
+          infaq_amount: 0,
+          method: "cash",
+          status: "confirmed",
+          receipt_number: "KWT-ITEM-FEB-001",
+          batch_receipt_number: batchNo,
+          paid_by: adminUserId,
+          confirmed_by: adminUserId,
+          confirmed_at: new Date(),
+          created_at: new Date(),
+        },
+      ]);
+
+      const batchRows = await db
+        .select()
+        .from(payments)
+        .where(and(eq(payments.batch_receipt_number, batchNo), eq(payments.status, "confirmed")))
+        .all();
+
+      expect(batchRows.length).toBe(2);
+      const totalAmount = batchRows.reduce((s, r) => s + r.amount + r.infaq_amount, 0);
+      expect(totalAmount).toBe(950_000);
+
+      // Individual receipt_number still resolves uniquely
+      const janRow = await db
+        .select()
+        .from(payments)
+        .where(eq(payments.receipt_number, "KWT-ITEM-JAN-001"))
+        .get();
+      expect(janRow).toBeDefined();
+      expect(janRow!.batch_receipt_number).toBe(batchNo);
+    });
+  });
 });

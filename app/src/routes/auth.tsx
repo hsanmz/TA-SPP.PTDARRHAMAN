@@ -1,6 +1,9 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { login, requestPasswordReset } from "@/lib/auth-functions";
+import { adminDashboardData, parentDashboard } from "@/lib/api/dashboard";
+import { currentSemester } from "@/lib/semester";
 import { getToken, setToken } from "@/lib/session";
 import { AuthCard } from "@/components/ui/auth-card";
 import { BRAND_ASSETS } from "@/lib/brand";
@@ -25,6 +28,8 @@ export const Route = createFileRoute("/auth")({
 
 function LoginPage() {
   const navigate = useNavigate();
+  const router = useRouter();
+  const qc = useQueryClient();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -50,9 +55,29 @@ function LoginPage() {
       const cleanPassword = password.trim().replace(/^['"]|['"]$/g, "");
       const result = await login({ data: { username: cleanUsername, password: cleanPassword } });
       setToken(result.token);
+      qc.setQueryData(["auth-me", result.token], result.user);
       setSuccessName(result.user.full_name || username);
       setSuccess(true);
-      setTimeout(() => void navigate({ to: "/beranda" }), 500);
+
+      // Hangatkan route & data beranda selama transisi agar halaman langsung terbuka tanpa loading tambahan
+      void router.preloadRoute({ to: "/beranda" });
+      if (result.user.isAdmin) {
+        const semester = currentSemester();
+        void qc.prefetchQuery({
+          queryKey: ["beranda-admin", "semester", semester.key, result.user.id],
+          queryFn: () =>
+            adminDashboardData({
+              data: { from: semester.from, to: semester.to, all: false, months: 6 },
+            }),
+        });
+      } else {
+        void qc.prefetchQuery({
+          queryKey: ["beranda-parent", result.user.id],
+          queryFn: () => parentDashboard(),
+        });
+      }
+
+      setTimeout(() => void navigate({ to: "/beranda" }), 300);
     } catch (err: unknown) {
       setSuccess(false);
       const msg = err instanceof Error ? err.message : "Login gagal";

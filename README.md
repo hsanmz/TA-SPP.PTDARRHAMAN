@@ -31,9 +31,17 @@
 
 1. **Role Pengguna:**
    - **Admin Keuangan:** Manajemen murid, penetapan tarif SPP bulanan, verifikasi bukti pembayaran (approve/reject dengan alasan), pencatatan transaksi manual (**Tunai** atau **Transfer Rekening**), manajemen pengeluaran operasional, pemulihan data arsip, dan cetak laporan/kuitansi.
-   - **Murid / Wali Santri:** Monitoring status tagihan, pembayaran SPP fleksibel (rentang bulan 1–12), pembayaran tagihan non-SPP, pilihan kanal **Payment Gateway (QRIS)** atau **Transfer Bank (Rekening)** dengan upload bukti transfer, riwayat transaksi, dan akses e-kuitansi.
-2. **Kuitansi Resmi A5 & Digital:**
+   - **Murid / Wali Santri (Adaptif Desktop & Mobile App):**
+     - **Tampilan Desktop (`>= 768px` non-mobile-app):** Tetap memakai layout dashboard ber-sidebar (`DashboardShell`) dengan menu `Dashboard`, `Tagihan`, `Bayar`, `History`, serta dropdown profil & pemilih anak di header kanan layaknya dashboard admin.
+     - **Tampilan Mobile App (Capacitor APK / Standalone / `< 768px`):** Otomatis beralih ke `ParentMobileShell` dengan **Mobile Navigation Bar 5 Tab** (`Beranda`, `Tagihan`, tombol tengah kontras **Bayar**, `History`, `Profile`).
+     - **Header Pintar Multi-Anak:** Logo + nama aplikasi `PayPTD` + nama santri (tampil statis jika 1 anak; dropdown lengkap dengan opsi **Semua Anak** jika terhubung >1 anak).
+     - **Beranda Gaya GoPay:** Kartu total tagihan aktif beraksen emerald-gold, rincian SPP vs Non-SPP/Event, shortcut cepat (`Bayar`, `Tagihan`, `History`), peta status SPP 12 bulan, dan aktivitas terakhir.
+     - **Tagihan (`/tagihan`):** 4 filter mobile-standard di atas (`Semua`, `SPP`, `Non-SPP`, `Event`) + filter status (`Semua Status`, `Belum Lunas`, `Lunas`).
+     - **Bayar 1 Pintu Payment Gateway Xendit (`/bayar`):** Halaman pembayaran penuh (non-modal) memilih 1 anak, centang SPP multi-bulan & tagihan Non-SPP/Event (mendukung cicilan), infaq sukarela, catatan opsional, langsung checkout via **Xendit** (`POST /v2/invoices` + webhook `/api/webhooks/xendit`, atau mode simulasi lokal bila `XENDIT_SECRET_KEY` belum diset).
+     - **History (`/pembayaran`) & E-Kuitansi (`/kuitansi/$nomor`):** Menampilkan seluruh riwayat pembayaran baik lewat Payment Gateway maupun yang dicatat manual oleh admin (Tunai/Transfer), lengkap dengan akses e-kuitansi A5 per item maupun gabungan.
+2. **Kuitansi Resmi A5 & Digital (Per Item & Gabungan 1 Transaksi):**
    - Format **ISO A5 Landscape (`210mm × 148mm`)** ala kuitansi resmi Indonesia (*Sudah terima dari*, *Terbilang*, *Untuk pembayaran*, kotak *Jumlah*, pengesahan bagian keuangan) dengan **watermark logo pesantren**, QR Code verifikasi publik, dan siap dibagikan ke WhatsApp wali murid.
+   - Mendukung **Kuitansi Gabungan (1 Transaksi = 1 Kuitansi)** melalui `batch_receipt_number` ketika pembayaran mencakup beberapa bulan SPP atau beberapa tagihan sekaligus, sehingga rincian seluruh item tampil dalam satu kuitansi tanpa menghilangkan akses kuitansi per item/bulan.
 3. **Laporan & Rekapitulasi Keuangan:**
    - Filter periode fleksibel: **Keseluruhan (Semua Periode)** maupun **Per Semester**.
    - Pemisahan saldo & jumlah transaksi secara eksplisit per kanal dana: **Tunai (Kasir)**, **Transfer (Rekening)**, dan **Payment Gateway**, lengkap dengan rincian pokok tagihan dan **dana Infaq pada masing-masing kanal**.
@@ -73,3 +81,4 @@ Aplikasi telah mengadopsi 100% visual identity dan design tokens resmi dari **Pr
   - `performance-benchmark.test.ts`: Pengujian kinerja hashing PBKDF2, konkurensi query database (50 parallel reads: Avg/P50/P95/P99 latency), serta skalabilitas pembuatan dan resolusi token sesi.
   - CI/CD Quality Gate: Otomasi continuous integration via GitHub Actions (`.github/workflows/ci.yml`) yang memvalidasi type check, linting, test suite, dan production build otomatis.
 - **Audit Trail & Keamanan Endpoint**: Seluruh mutasi data sensitif (santri, tagihan, pembayaran, pengeluaran, status akun) tercatat pada tabel `audit_logs` dan seluruh endpoint otomatisasi terlindungi autentikasi ketat.
+- **Optimasi Latensi & Skalabilitas (D1 & SPA)**: Agregasi statistik dashboard, ringkasan pembayaran, pengelompokan tagihan (`listGroupedInvoices`), dan laporan (`getReportSummary`) diproses langsung di SQL (`GROUP BY` / `SUM` / `COUNT`), operasi massal SPP/tagihan/impor dibatch dalam transaksi, indeks komposit ditambahkan pada `invoices`, `expenses`, `students`, `parents`, dan `parent_students`, serta rute dashboard memakai parallel `loader` prefetching dan lazy loading komponen chart/modal.

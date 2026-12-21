@@ -446,7 +446,7 @@ Bukti transfer disimpan sebagai base64 di tabel `payment_proofs` di Cloudflare D
 | **Deployment** | ✅ Cloudflare Workers | Via Wrangler |
 | **Impor CSV Siswa** | ❌ Belum ada | Rencana fitur berikutnya |
 | **Ekspor PDF Laporan** | ❌ Belum ada | Hanya Excel saat ini |
-| **Portal Wali terpisah** | 🔄 Sebagian | Dashboard wali ada di `/beranda`, fitur upload bukti ada |
+| **Portal Wali Mobile** | ✅ Lengkap | Mobile bottom navbar 5 tab (`Beranda`, `Tagihan`, **Bayar** tengah kontras, `History`, `Profile`), header multi-anak (statis 1 anak / dropdown + Semua Anak jika >1), Beranda ala GoPay, filter 4 kategori Tagihan (`Semua`/`SPP`/`Non-SPP`/`Event`), halaman `/bayar` 1 pintu Payment Gateway Xendit + webhook `/api/webhooks/xendit` |
 
 ---
 

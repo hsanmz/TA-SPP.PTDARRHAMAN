@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, desc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db, withTransaction } from "@/lib/db/client";
+import { chunkArray, db, withTransaction } from "@/lib/db/client";
 import { invoices, payments, students } from "../../../drizzle/schema";
 import { requireAdmin } from "@/lib/backend/auth";
 import { nameSchema, optionalPhoneSchema } from "@/lib/backend/validation-schema";
@@ -205,29 +205,55 @@ export const importStudents = createServerFn({ method: "POST" })
   .validator(z.array(studentPayload))
   .handler(async ({ data }) => {
     await requireAdmin();
-    let imported = 0;
-    for (const row of data) {
-      const values = {
-        nis: row.nis.trim(),
-        full_name: row.full_name.trim(),
-        gender: row.gender || null,
-        class_name: row.class_name || null,
-        grade_level: row.grade_level ?? null,
-        cohort: row.cohort || null,
-        status: row.status,
-        guardian_phone: row.guardian_phone ? normalizePhone(row.guardian_phone) : null,
-      };
-      const existing = await db
-        .select({ id: students.id })
-        .from(students)
-        .where(eq(students.nis, values.nis))
-        .get();
-      if (existing) {
-        await db.update(students).set(values).where(eq(students.id, existing.id));
-      } else {
-        await db.insert(students).values({ id: crypto.randomUUID(), ...values });
+    if (data.length === 0) return { imported: 0 };
+
+    const normalized = data.map((row) => ({
+      nis: row.nis.trim(),
+      full_name: row.full_name.trim(),
+      gender: row.gender || null,
+      class_name: row.class_name || null,
+      grade_level: row.grade_level ?? null,
+      cohort: row.cohort || null,
+      status: row.status,
+      guardian_phone: row.guardian_phone ? normalizePhone(row.guardian_phone) : null,
+    }));
+
+    const nisList = Array.from(new Set(normalized.map((r) => r.nis)));
+    const existingRows = (
+      await Promise.all(
+        chunkArray(nisList, 50).map((batch) =>
+          db
+            .select({ id: students.id, nis: students.nis })
+            .from(students)
+            .where(inArray(students.nis, batch))
+            .all(),
+        ),
+      )
+    ).flat();
+    const existingByNis = new Map(existingRows.map((r) => [r.nis, r.id]));
+
+    const toInsert: Array<{ id: string } & (typeof normalized)[number]> = [];
+    const toUpdate: Array<{ id: string; values: (typeof normalized)[number] }> = [];
+    const seenNewNis = new Set<string>();
+
+    for (const values of normalized) {
+      const existingId = existingByNis.get(values.nis);
+      if (existingId) {
+        toUpdate.push({ id: existingId, values });
+      } else if (!seenNewNis.has(values.nis)) {
+        seenNewNis.add(values.nis);
+        toInsert.push({ id: crypto.randomUUID(), ...values });
       }
-      imported += 1;
     }
-    return { imported };
+
+    await withTransaction(async (tx) => {
+      for (const batch of chunkArray(toInsert, 10)) {
+        await tx.insert(students).values(batch);
+      }
+      for (const item of toUpdate) {
+        await tx.update(students).set(item.values).where(eq(students.id, item.id));
+      }
+    });
+
+    return { imported: normalized.length };
   });

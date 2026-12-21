@@ -16,16 +16,12 @@ import {
   Wallet,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { getReportData } from "@/lib/api/reports";
+import { getReportSummary } from "@/lib/api/reports";
 import { useAuth } from "@/lib/useAuth";
 import { rupiah, tanggal } from "@/lib/format";
 import { downloadWorkbook } from "@/lib/excel";
 import { currentSemester, semesterFromKey, semesterOptions } from "@/lib/semester";
-import {
-  PAYMENT_CHANNELS,
-  normalizePaymentChannel,
-  type PaymentChannel,
-} from "@/lib/payment-channel";
+import type { PaymentChannel } from "@/lib/payment-channel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,6 +40,15 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/laporan")({
   ssr: false,
+  loader: ({ context }) => {
+    if (context.user?.isAdmin) {
+      const def = currentSemester();
+      void context.queryClient.prefetchQuery({
+        queryKey: ["laporan", def.key],
+        queryFn: () => getReportSummary({ data: { from: def.from, to: def.to, all: false } }),
+      });
+    }
+  },
   head: () => ({
     meta: [
       { title: "Laporan Keuangan — PayPTD" },
@@ -95,107 +100,11 @@ function Laporan() {
 
   const { data, isPending } = useQuery({
     queryKey: ["laporan", key],
-    queryFn: async () => {
-      const { payments, invoices, events, expenses } = await getReportData({
+    queryFn: () =>
+      getReportSummary({
         data: isAll ? { all: true } : { from: semester!.from, to: semester!.to, all: false },
-      });
-
-      const inv = new Map(invoices.map((i) => [i.id, i]));
-      const pay = payments;
-
-      const channelMap = new Map<
-        PaymentChannel,
-        { count: number; principal: number; infaq: number; infaqCount: number }
-      >([
-        ["cash", { count: 0, principal: 0, infaq: 0, infaqCount: 0 }],
-        ["transfer", { count: 0, principal: 0, infaq: 0, infaqCount: 0 }],
-        ["payment_gateway", { count: 0, principal: 0, infaq: 0, infaqCount: 0 }],
-      ]);
-
-      let spp = 0;
-      let nonSpp = 0;
-      let event = 0;
-      let infaq = 0;
-      let infaqCount = 0;
-      let principalTotal = 0;
-
-      const eventTotals = new Map<string, number>();
-
-      for (const p of pay) {
-        const ch = normalizePaymentChannel(p.method);
-        const bucket = channelMap.get(ch)!;
-        bucket.count += 1;
-        bucket.principal += p.amount;
-        bucket.infaq += p.infaq_amount;
-        if (p.infaq_amount > 0) {
-          bucket.infaqCount += 1;
-          infaqCount += 1;
-        }
-
-        principalTotal += p.amount;
-        infaq += p.infaq_amount;
-
-        const invoice = p.invoice_id ? inv.get(p.invoice_id) : undefined;
-        if (invoice?.type === "spp") {
-          spp += p.amount;
-        } else if (invoice?.type === "non_spp") {
-          nonSpp += p.amount;
-        } else if (invoice?.type === "event") {
-          event += p.amount;
-          if (invoice.event_id) {
-            eventTotals.set(invoice.event_id, (eventTotals.get(invoice.event_id) ?? 0) + p.amount);
-          }
-        }
-      }
-
-      const masuk = principalTotal + infaq;
-      const keluar = expenses.reduce((s, e) => s + e.amount, 0);
-
-      const channels: ChannelStats[] = PAYMENT_CHANNELS.map((meta) => {
-        const b = channelMap.get(meta.key)!;
-        const total = b.principal + b.infaq;
-        const pct = masuk > 0 ? Math.round((total / masuk) * 100) : 0;
-        return {
-          key: meta.key,
-          label: meta.label,
-          shortLabel: meta.shortLabel,
-          badgeClass: meta.badgeClass,
-          count: b.count,
-          principal: b.principal,
-          infaq: b.infaq,
-          infaqCount: b.infaqCount,
-          total,
-          pct,
-        };
-      });
-
-      const perEvent = events
-        .map((ev) => ({
-          id: ev.id,
-          name: ev.name,
-          total: eventTotals.get(ev.id) ?? 0,
-        }))
-        .filter((ev) => ev.total > 0 || !isAll);
-
-      return {
-        txCount: pay.length,
-        channels,
-        cash: channels.find((c) => c.key === "cash")!,
-        transfer: channels.find((c) => c.key === "transfer")!,
-        paymentGateway: channels.find((c) => c.key === "payment_gateway")!,
-        principalTotal,
-        spp,
-        nonSpp,
-        event,
-        infaq,
-        infaqCount,
-        perEvent,
-        keluar,
-        masuk,
-        saldo: masuk - keluar,
-        expenses,
-      };
-    },
+      }),
+    enabled: isAdmin,
   });
 
   const exportExcel = async () => {

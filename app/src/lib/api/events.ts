@@ -70,7 +70,7 @@ export const createEvent = createServerFn({ method: "POST" })
       const eventRow = inserted[0];
       if (!eventRow) throw new Error("Gagal membuat event.");
       const eventId = eventRow.id;
-      for (const batch of chunkArray(targets, 5)) {
+      for (const batch of chunkArray(targets, 8)) {
         await tx
           .insert(invoices)
           .values(

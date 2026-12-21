@@ -19,16 +19,15 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import {
-  listParents,
-  listParentStudents,
-  createParent,
-  updateParent,
-  resetParentPassword,
   addParentStudentLink,
-  removeParentStudentLink,
+  createParent,
   deleteParent,
   linkParentAccount,
+  listParentsPortalData,
+  removeParentStudentLink,
+  resetParentPassword,
   toggleParentUserActive,
+  updateParent,
 } from "@/lib/api/parents";
 import { listStudentsMin } from "@/lib/api/students";
 import { useAuth } from "@/lib/useAuth";
@@ -56,6 +55,14 @@ import { MAX_ADDRESS, MAX_EMAIL, MAX_NAME, onlyPhoneChars, isValidPhone } from "
 
 export const Route = createFileRoute("/_authenticated/orang-tua")({
   ssr: false,
+  loader: ({ context }) => {
+    if (context.user?.isAdmin) {
+      void context.queryClient.prefetchQuery({
+        queryKey: ["parents-portal"],
+        queryFn: () => listParentsPortalData(),
+      });
+    }
+  },
   head: () => ({
     meta: [
       { title: "Orang Tua — PayPTD" },
@@ -127,24 +134,19 @@ function OrangTua() {
   });
 
   const {
-    data: parents = [],
+    data: portalData,
     isPending,
     refetch,
     isFetching,
   } = useQuery({
-    queryKey: ["parents"],
-    queryFn: () => listParents(),
+    queryKey: ["parents-portal"],
+    queryFn: () => listParentsPortalData(),
+    enabled: isAdmin,
   });
 
-  const { data: students = [] } = useQuery({
-    queryKey: ["students-min"],
-    queryFn: () => listStudentsMin(),
-  });
-
-  const { data: links = [] } = useQuery({
-    queryKey: ["parent-students"],
-    queryFn: () => listParentStudents(),
-  });
+  const parents = portalData?.parents ?? [];
+  const students = portalData?.students ?? [];
+  const links = portalData?.links ?? [];
 
   const closeCreateModal = () => {
     setOpen(false);
@@ -182,6 +184,7 @@ function OrangTua() {
           student_ids: form.student_ids,
         },
       });
+      void qc.invalidateQueries({ queryKey: ["parents-portal"] });
       void qc.invalidateQueries({ queryKey: ["parents"] });
       void qc.invalidateQueries({ queryKey: ["parent-students"] });
     },
@@ -204,6 +207,7 @@ function OrangTua() {
     onSuccess: () => {
       toast.success("Data orang tua diperbarui");
       setManageParentId(null);
+      void qc.invalidateQueries({ queryKey: ["parents-portal"] });
       void qc.invalidateQueries({ queryKey: ["parents"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -232,6 +236,7 @@ function OrangTua() {
       toast.success("Siswa berhasil dihubungkan ke wali");
       setLinkFor(null);
       setStudentId("");
+      void qc.invalidateQueries({ queryKey: ["parents-portal"] });
       void qc.invalidateQueries({ queryKey: ["parent-students"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -241,6 +246,7 @@ function OrangTua() {
     try {
       await removeParentStudentLink({ data: { id: linkId } });
       toast.success("Hubungan siswa dilepas");
+      void qc.invalidateQueries({ queryKey: ["parents-portal"] });
       void qc.invalidateQueries({ queryKey: ["parent-students"] });
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Gagal melepas");
@@ -256,7 +262,9 @@ function OrangTua() {
           : "Data orang tua diarsipkan (soft delete) ke menu Arsip",
       );
       setDeleteParentId(null);
+      void qc.invalidateQueries({ queryKey: ["parents-portal"] });
       void qc.invalidateQueries({ queryKey: ["parents"] });
+      void qc.invalidateQueries({ queryKey: ["archive-counts"] });
       void qc.invalidateQueries({ queryKey: ["parents-archived"] });
       void qc.invalidateQueries({ queryKey: ["parent-students"] });
     } catch (e: unknown) {
@@ -268,6 +276,7 @@ function OrangTua() {
     try {
       await toggleParentUserActive({ data: { parentId, active } });
       toast.success(active ? "Akun wali diaktifkan" : "Akun wali dinonaktifkan");
+      void qc.invalidateQueries({ queryKey: ["parents-portal"] });
       void qc.invalidateQueries({ queryKey: ["parents"] });
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Gagal mengubah status akun");
@@ -285,6 +294,7 @@ function OrangTua() {
       toast.success("Akun login berhasil ditautkan");
       setLinkUserFor(null);
       setLinkUsername("");
+      void qc.invalidateQueries({ queryKey: ["parents-portal"] });
       void qc.invalidateQueries({ queryKey: ["parents"] });
     },
     onError: (e: Error) => toast.error(e.message),

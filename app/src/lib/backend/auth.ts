@@ -59,30 +59,45 @@ export async function destroyOtherSessions(
 
 export async function resolveSession(token: string | null): Promise<AuthUser | null> {
   if (!token) return null;
-  const row = await db
+  const rows = await db
     .select({
-      id: sessions.id,
-      userId: sessions.user_id,
+      sessionId: sessions.id,
       expiresAt: sessions.expires_at,
+      user: {
+        id: users.id,
+        username: users.username,
+        full_name: users.full_name,
+        phone: users.phone,
+        email: users.email,
+        is_active: users.is_active,
+      },
+      role: userRoles.role,
     })
     .from(sessions)
+    .innerJoin(users, eq(sessions.user_id, users.id))
+    .leftJoin(userRoles, eq(users.id, userRoles.user_id))
     .where(eq(sessions.token_hash, await sha256Hex(token)))
-    .get();
-  if (!row) return null;
-  if (row.expiresAt.getTime() <= Date.now()) {
-    await db.delete(sessions).where(eq(sessions.id, row.id));
+    .all();
+
+  if (rows.length === 0) return null;
+  const first = rows[0]!;
+  if (first.expiresAt.getTime() <= Date.now()) {
+    await db.delete(sessions).where(eq(sessions.id, first.sessionId));
     return null;
   }
-  const user = await db.select().from(users).where(eq(users.id, row.userId)).get();
-  if (!user || !user.is_active) return null;
-  const roles = await db.select().from(userRoles).where(eq(userRoles.user_id, user.id)).all();
-  return toAuthUser(
-    user,
-    roles.map((r) => r.role as AppRole),
-  );
+  if (!first.user.is_active) return null;
+
+  const roleSet = new Set<AppRole>();
+  for (const r of rows) {
+    if (r.role) roleSet.add(r.role as AppRole);
+  }
+  return toAuthUser(first.user, Array.from(roleSet));
 }
 
-export function toAuthUser(user: typeof users.$inferSelect, roleList: AppRole[] = []): AuthUser {
+export function toAuthUser(
+  user: Pick<typeof users.$inferSelect, "id" | "username" | "full_name" | "phone" | "email">,
+  roleList: AppRole[] = [],
+): AuthUser {
   const sorted = [...roleList].sort();
   const role = sorted.includes("superadmin")
     ? ("superadmin" as const)

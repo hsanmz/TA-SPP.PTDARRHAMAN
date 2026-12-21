@@ -128,6 +128,7 @@ function TagihanMonitoringPage() {
           : "Tagihan dihapus (soft delete) dan dipindahkan ke Arsip",
       );
       void qc.invalidateQueries({ queryKey: ["invoices"] });
+      void qc.invalidateQueries({ queryKey: ["archive-counts"] });
       void qc.invalidateQueries({ queryKey: ["invoices-archived"] });
       void qc.invalidateQueries({ queryKey: ["invoice-group-detail", tagihanId] });
       void qc.invalidateQueries({ queryKey: ["student-invoices"] });

@@ -25,6 +25,7 @@ export * from "./input-otp";
 export * from "./input";
 export * from "./label";
 export * from "./menubar";
+export * from "./mobile-sheet";
 export * from "./modal";
 export * from "./navigation-menu";
 export * from "./page-loader";

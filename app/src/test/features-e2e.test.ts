@@ -157,7 +157,11 @@ describe("COMPREHENSIVE FEATURES E2E AUDIT (via Production ServerFn Pipeline)", 
     await db.delete(sppSettings).where(eq(sppSettings.class_name, "E2E-CLASS"));
   }
 
+  let savedXenditKey: string | undefined;
+
   beforeAll(async () => {
+    savedXenditKey = process.env["XENDIT_SECRET_KEY"];
+    delete process.env["XENDIT_SECRET_KEY"];
     await cleanup();
     const admin = await db.select().from(users).where(eq(users.username, "admin")).get();
     const superadmin = await db.select().from(users).where(eq(users.username, "superadmin")).get();
@@ -168,6 +172,9 @@ describe("COMPREHENSIVE FEATURES E2E AUDIT (via Production ServerFn Pipeline)", 
   });
 
   afterAll(async () => {
+    if (savedXenditKey !== undefined) {
+      process.env["XENDIT_SECRET_KEY"] = savedXenditKey;
+    }
     await cleanup();
   });
 
@@ -340,6 +347,17 @@ describe("COMPREHENSIVE FEATURES E2E AUDIT (via Production ServerFn Pipeline)", 
     const found = parentsList.find((p) => p.id === parentId);
     expect(found).toBeDefined();
     expect(found!.user_id).toBeTruthy();
+
+    const portalData = await callFn<{
+      parents: Array<{ id: string; user_id: string | null }>;
+      students: Array<{ id: string }>;
+      links: Array<{ parent_id: string; student_id: string }>;
+    }>("listParentsPortalData", "GET", undefined, adminToken);
+    expect(portalData.parents.some((p) => p.id === parentId)).toBe(true);
+    expect(portalData.students.some((s) => s.id === studentId)).toBe(true);
+    expect(
+      portalData.links.some((l) => l.parent_id === parentId && l.student_id === studentId),
+    ).toBe(true);
 
     await callFn("toggleParentUserActive", "POST", { parentId, active: false }, adminToken);
     await callFn("toggleParentUserActive", "POST", { parentId, active: true }, adminToken);
@@ -714,11 +732,39 @@ describe("COMPREHENSIVE FEATURES E2E AUDIT (via Production ServerFn Pipeline)", 
     expect(dashAll.infaqTransfer).toBeGreaterThanOrEqual(15000);
     expect(dashAll.infaqGateway).toBeGreaterThanOrEqual(25000);
 
+    const dashCombined = await callFn<{
+      summary: {
+        cash: number;
+        transfer: number;
+        payment_gateway: number;
+        infaqTransfer: number;
+        infaqGateway: number;
+      };
+      trend: Array<{ month: string; total: number }>;
+    }>("adminDashboardData", "POST", { all: true, months: 6 }, adminToken);
+    expect(dashCombined.summary.cash).toBe(dashAll.cash);
+    expect(dashCombined.summary.transfer).toBe(dashAll.transfer);
+    expect(dashCombined.summary.payment_gateway).toBe(dashAll.payment_gateway);
+    expect(dashCombined.trend.length).toBe(6);
+
     const repAll = await callFn<{
       payments: Array<{ method: string; amount: number; infaq_amount: number }>;
     }>("getReportData", "POST", { all: true }, adminToken);
     expect(repAll.payments.some((p) => p.method === "transfer")).toBe(true);
     expect(repAll.payments.some((p) => p.method === "payment_gateway")).toBe(true);
+
+    const repSummary = await callFn<{
+      txCount: number;
+      cash: { total: number };
+      transfer: { total: number; infaq: number };
+      paymentGateway: { total: number; infaq: number };
+    }>("getReportSummary", "POST", { all: true }, adminToken);
+    expect(repSummary.txCount).toBeGreaterThanOrEqual(3);
+    expect(repSummary.cash.total).toBe(dashAll.cash);
+    expect(repSummary.transfer.total).toBe(dashAll.transfer);
+    expect(repSummary.transfer.infaq).toBe(dashAll.infaqTransfer);
+    expect(repSummary.paymentGateway.total).toBe(dashAll.payment_gateway);
+    expect(repSummary.paymentGateway.infaq).toBe(dashAll.infaqGateway);
 
     // Uji soft-delete grup berbayar -> masuk Arsip -> Restore -> Archive kembali
     const archGroup = await callFn<{ ok: boolean; deleted: boolean }>(
@@ -738,6 +784,82 @@ describe("COMPREHENSIVE FEATURES E2E AUDIT (via Production ServerFn Pipeline)", 
     );
     expect(restGroup.ok).toBe(true);
     expect(restGroup.restored).toBeGreaterThanOrEqual(1);
+  });
+
+  it("7b. Portal Wali Payment Gateway (Xendit Simulation Batch + Student History Filter)", async () => {
+    const dash = await callFn<{
+      students: Array<{ id: string }>;
+      sppTariffByStudent: Record<string, number | null>;
+    }>("parentDashboard", "GET", undefined, parentToken);
+    expect(dash.students.some((s) => s.id === studentId)).toBe(true);
+    expect(dash.sppTariffByStudent[studentId]).toBe(350000);
+
+    const invRes = await callFn<{ ok: boolean }>(
+      "createNonSppInvoice",
+      "POST",
+      {
+        student_id: studentId,
+        title: "Uji Xendit Parent E2E",
+        amount: 75000,
+        allow_installment: false,
+      },
+      adminToken,
+    );
+    expect(invRes.ok).toBe(true);
+
+    const invs = await callFn<Array<{ id: string; title: string }>>(
+      "detailStudentInvoices",
+      "POST",
+      { studentId },
+      adminToken,
+    );
+    const nonSppInv = invs.find((i) => i.title === "Uji Xendit Parent E2E")!;
+    expect(nonSppInv).toBeDefined();
+
+    const checkout = await callFn<{
+      ok: boolean;
+      mode: string;
+      externalId: string;
+      total: number;
+      count: number;
+    }>(
+      "createParentGatewayPayment",
+      "POST",
+      {
+        student_id: studentId,
+        infaq_amount: 10000,
+        note: "Uji checkout wali Xendit",
+        spp_periods: [{ year: 2027, month: 3 }],
+        items: [{ invoice_id: nonSppInv.id, amount: 75000, infaq_amount: 0 }],
+      },
+      parentToken,
+    );
+    expect(checkout.ok).toBe(true);
+    expect(checkout.mode).toBe("simulation");
+    expect(checkout.externalId.startsWith("XND-")).toBe(true);
+    expect(checkout.count).toBe(2);
+    expect(checkout.total).toBe(350000 + 75000 + 10000);
+
+    const simConfirm = await callFn<{
+      ok: boolean;
+      receiptNumber: string | null;
+      receipts?: string[];
+    }>("simulateParentGatewaySuccess", "POST", { externalId: checkout.externalId }, parentToken);
+    expect(simConfirm.ok).toBe(true);
+    expect(simConfirm.receiptNumber).toBeTruthy();
+
+    const parentHistory = await callFn<{
+      rows: Array<{
+        method: string;
+        batch_receipt_number: string | null;
+        student_id: string | null;
+      }>;
+    }>("listPayments", "POST", { admin: false, studentId, page: 1, pageSize: 20 }, parentToken);
+    expect(parentHistory.rows.some((r) => r.method === "payment_gateway")).toBe(true);
+    expect(parentHistory.rows.some((r) => r.method === "cash")).toBe(true);
+    expect(
+      parentHistory.rows.some((r) => r.batch_receipt_number === simConfirm.receiptNumber),
+    ).toBe(true);
   });
 
   it("8. Archive/Delete & Restore (Invoice, Parent, Student, Category, SPP Setting)", async () => {
@@ -764,6 +886,15 @@ describe("COMPREHENSIVE FEATURES E2E AUDIT (via Production ServerFn Pipeline)", 
       adminToken,
     );
     expect(archStud.deleted).toBe(false);
+
+    const archiveCounts = await callFn<{
+      invoicesCount: number;
+      studentsCount: number;
+      parentsCount: number;
+      voidedPaymentsCount: number;
+    }>("getArchiveCounts", "GET", undefined, adminToken);
+    expect(archiveCounts.studentsCount).toBeGreaterThanOrEqual(1);
+    expect(archiveCounts.parentsCount).toBeGreaterThanOrEqual(1);
 
     const studDetail = await callFn<{
       student: { id: string };

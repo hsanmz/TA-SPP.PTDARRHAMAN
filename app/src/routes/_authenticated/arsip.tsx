@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import {
+  getArchiveCounts,
   getInvoiceGroupDetail,
   listGroupedInvoices,
   restoreInvoiceGroup,
@@ -44,6 +45,28 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/arsip")({
   ssr: false,
+  loader: ({ context }) => {
+    if (context.user?.isAdmin) {
+      void context.queryClient.prefetchQuery({
+        queryKey: ["archive-counts"],
+        queryFn: () => getArchiveCounts(),
+      });
+      void context.queryClient.prefetchQuery({
+        queryKey: ["invoices-archived", 1, ""],
+        queryFn: () =>
+          listGroupedInvoices({
+            data: {
+              page: 1,
+              pageSize: PAGE_SIZE,
+              type: "all",
+              excludeSpp: false,
+              status: "archived",
+              search: undefined,
+            },
+          }),
+      });
+    }
+  },
   head: () => ({
     meta: [{ title: "Arsip Data — PayPTD" }],
   }),
@@ -83,6 +106,12 @@ function ArsipPage() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<RestoreTarget | null>(null);
 
+  const { data: counts } = useQuery({
+    queryKey: ["archive-counts"],
+    queryFn: () => getArchiveCounts(),
+    enabled: isAdmin,
+  });
+
   const {
     data: invData,
     isPending: invPending,
@@ -101,8 +130,7 @@ function ArsipPage() {
           search: search || undefined,
         },
       }),
-    enabled: isAdmin,
-    staleTime: 0,
+    enabled: isAdmin && tab === "invoices",
   });
 
   const {
@@ -113,8 +141,7 @@ function ArsipPage() {
   } = useQuery({
     queryKey: ["students-archived"],
     queryFn: () => listArchivedStudents(),
-    enabled: isAdmin,
-    staleTime: 0,
+    enabled: isAdmin && tab === "students",
   });
 
   const {
@@ -125,8 +152,7 @@ function ArsipPage() {
   } = useQuery({
     queryKey: ["parents-archived"],
     queryFn: () => listArchivedParents(),
-    enabled: isAdmin,
-    staleTime: 0,
+    enabled: isAdmin && tab === "parents",
   });
 
   const {
@@ -146,8 +172,7 @@ function ArsipPage() {
           search: search || undefined,
         },
       }),
-    enabled: isAdmin,
-    staleTime: 0,
+    enabled: isAdmin && tab === "voided_payments",
   });
 
   const { data: invoiceDetail, isPending: invoiceDetailPending } = useQuery({
@@ -186,6 +211,7 @@ function ArsipPage() {
       setRestoreTarget(null);
       if (target.type === "invoice") setSelectedInvoice(null);
       if (target.type === "student") setSelectedStudentId(null);
+      void qc.invalidateQueries({ queryKey: ["archive-counts"] });
       void qc.invalidateQueries({ queryKey: ["invoices-archived"] });
       void qc.invalidateQueries({ queryKey: ["archived-invoice-detail"] });
       void qc.invalidateQueries({ queryKey: ["invoices"] });
@@ -219,12 +245,21 @@ function ArsipPage() {
   }
 
   const invRows = invData?.rows ?? [];
-  const invTotal = invData?.total ?? 0;
+  const invTotal = invData?.total ?? counts?.invoicesCount ?? 0;
   const invTotalPages = Math.max(1, Math.ceil(invTotal / PAGE_SIZE));
 
   const voidedRows = voidedData?.rows ?? [];
-  const voidedTotal = voidedData?.total ?? 0;
+  const voidedTotal = voidedData?.total ?? counts?.voidedPaymentsCount ?? 0;
   const voidedTotalPages = Math.max(1, Math.ceil(voidedTotal / PAGE_SIZE));
+
+  const studCount = tab === "students" ? archivedStudents.length : (counts?.studentsCount ?? 0);
+  const parentCount = tab === "parents" ? archivedParents.length : (counts?.parentsCount ?? 0);
+  const invBadgeCount =
+    tab === "invoices" && !search ? invTotal : (counts?.invoicesCount ?? invTotal);
+  const voidedBadgeCount =
+    tab === "voided_payments" && !search
+      ? voidedTotal
+      : (counts?.voidedPaymentsCount ?? voidedTotal);
 
   const q = search.trim().toLowerCase();
   const filteredStudents = archivedStudents.filter(
@@ -324,25 +359,25 @@ function ArsipPage() {
             {
               icon: FileText,
               label: "Tagihan",
-              value: `${invTotal} grup`,
+              value: `${invBadgeCount} grup`,
               active: tab === "invoices",
             },
             {
               icon: Users,
               label: "Siswa",
-              value: `${archivedStudents.length} santri`,
+              value: `${studCount} santri`,
               active: tab === "students",
             },
             {
               icon: UserCheck,
               label: "Orang Tua",
-              value: `${archivedParents.length} wali`,
+              value: `${parentCount} wali`,
               active: tab === "parents",
             },
             {
               icon: Ban,
               label: "Dibatalkan",
-              value: `${voidedTotal} trx`,
+              value: `${voidedBadgeCount} trx`,
               active: tab === "voided_payments",
             },
           ]}
@@ -360,7 +395,7 @@ function ArsipPage() {
             onClick={() => switchTab("invoices")}
           >
             <FileText className="h-3.5 w-3.5" />
-            <span>Tagihan ({invTotal})</span>
+            <span>Tagihan ({invBadgeCount})</span>
           </Button>
           <Button
             size="sm"
@@ -372,7 +407,7 @@ function ArsipPage() {
             onClick={() => switchTab("students")}
           >
             <Users className="h-3.5 w-3.5" />
-            <span>Siswa ({archivedStudents.length})</span>
+            <span>Siswa ({studCount})</span>
           </Button>
           <Button
             size="sm"
@@ -384,7 +419,7 @@ function ArsipPage() {
             onClick={() => switchTab("parents")}
           >
             <UserCheck className="h-3.5 w-3.5" />
-            <span>Orang Tua ({archivedParents.length})</span>
+            <span>Orang Tua ({parentCount})</span>
           </Button>
           <Button
             size="sm"
@@ -396,7 +431,7 @@ function ArsipPage() {
             onClick={() => switchTab("voided_payments")}
           >
             <Ban className="h-3.5 w-3.5" />
-            <span>Pembayaran Dibatalkan ({voidedTotal})</span>
+            <span>Pembayaran Dibatalkan ({voidedBadgeCount})</span>
           </Button>
         </div>
 
