@@ -22,7 +22,7 @@ import {
 } from "@/lib/backend/xendit";
 import { MAX_AMOUNT } from "@/lib/validation";
 import { buildReceiptNumber, recalcInvoice } from "./money";
-import { persistProof } from "@/lib/storage";
+import { deleteStoredProof, persistProof } from "@/lib/storage";
 
 const paymentMethodSchema = z.enum(["cash", "transfer", "payment_gateway", "offline", "qris"]);
 const manualPaymentMethodSchema = z.enum(["cash", "transfer", "offline"]);
@@ -998,6 +998,29 @@ export const restoreVoidedPayment = createServerFn({ method: "POST" })
     });
 
     return { ok: true };
+  });
+
+export const deleteVoidedPayment = createServerFn({ method: "POST" })
+  .validator(z.object({ paymentId: z.string().min(1) }))
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const deleted = await db
+      .delete(payments)
+      .where(and(eq(payments.id, data.paymentId), inArray(payments.status, ["voided", "rejected"])))
+      .returning({ id: payments.id, proof_url: payments.proof_url });
+
+    if (deleted.length === 0) {
+      throw new Error(
+        "Hanya transaksi berstatus dibatalkan (void) atau ditolak yang bisa dihapus permanen.",
+      );
+    }
+
+    const proofUrl = deleted[0]?.proof_url;
+    if (proofUrl) {
+      await deleteStoredProof(proofUrl);
+    }
+
+    return { ok: true, id: deleted[0]!.id };
   });
 
 export const getReceipt = createServerFn({ method: "POST" })

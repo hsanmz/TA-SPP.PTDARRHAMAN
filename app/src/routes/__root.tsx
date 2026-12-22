@@ -42,7 +42,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "Kelola tagihan SPP, tagihan non-SPP, event, infaq, pembayaran QRIS dan laporan keuangan sekolah dalam satu aplikasi.",
+          "Kelola tagihan SPP, tagihan non-SPP, event, infaq, pembayaran Payment Gateway (QRIS, VA, E-Wallet), tunai/transfer, dan laporan keuangan pesantren.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

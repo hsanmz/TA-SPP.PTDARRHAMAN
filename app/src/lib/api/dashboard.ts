@@ -31,7 +31,7 @@ async function computeDashboardSummary(data: { from?: string; to?: string; all: 
     expenseConds.push(gte(expenses.spent_at, data.from), lt(expenses.spent_at, data.to));
   }
 
-  const [studentCount, outstanding, paymentBuckets, expenseSummary, pendingRows] =
+  const [studentCount, outstanding, paymentBuckets, expenseSummary, pendingBuckets] =
     await Promise.all([
       db
         .select({ n: sql<number>`count(*)` })
@@ -73,10 +73,14 @@ async function computeDashboardSummary(data: { from?: string; to?: string; all: 
             .from(expenses)
             .get(),
       db
-        .select({ n: sql<number>`count(*)` })
+        .select({
+          method: payments.method,
+          n: sql<number>`count(*)`,
+        })
         .from(payments)
         .where(and(eq(payments.status, "pending"), isNull(payments.deleted_at)))
-        .get(),
+        .groupBy(payments.method)
+        .all(),
     ]);
 
   let masuk = 0;
@@ -106,6 +110,20 @@ async function computeDashboardSummary(data: { from?: string; to?: string; all: 
     }
   }
 
+  let pending = 0;
+  let pendingGateway = 0;
+  let pendingManual = 0;
+  for (const row of pendingBuckets) {
+    const cnt = Number(row.n ?? 0);
+    pending += cnt;
+    const ch = normalizePaymentChannel(row.method);
+    if (ch === "payment_gateway") {
+      pendingGateway += cnt;
+    } else {
+      pendingManual += cnt;
+    }
+  }
+
   return {
     students: Number(studentCount?.n ?? 0),
     outstanding: Number(outstanding?.total ?? 0),
@@ -122,7 +140,9 @@ async function computeDashboardSummary(data: { from?: string; to?: string; all: 
     infaqGateway,
     keluar: Number(expenseSummary?.total ?? 0),
     expensesCount: Number(expenseSummary?.n ?? 0),
-    pending: Number(pendingRows?.n ?? 0),
+    pending,
+    pendingGateway,
+    pendingManual,
   };
 }
 
@@ -143,7 +163,7 @@ async function computeMonthlyTrend(months: number) {
     }
   >();
 
-  for (let i = 0; i < months; i++) {
+  for (let i = months - 1; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const nextD = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;

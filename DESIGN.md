@@ -140,6 +140,7 @@ Logo, favicon, dan manifest adalah **static asset**, bukan data dinamis. Semuany
 | `apple-touch-icon.png` | 180×180, latar ivory | Home screen iOS |
 | `icon-192.png`, `icon-512.png` | PNG, latar ivory | `site.webmanifest` (PWA) |
 | `site.webmanifest` | Manifest PWA (JSON) | `theme_color #1A6B47`, `background_color #F7F5F0`, ikon 192/512 |
+| `images/install/step-1-download.jpg` – `step-4-install.jpg` | Mockup 9:16 | Ilustrasi panduan instalasi APK Android (izinkan sumber tidak dikenal) di landing page mobile (`/`) |
 
 Untuk mengganti identitas visual, timpa berkas di `app/public/` lalu perbarui tabel ini. Jangan menambahkan mekanisme upload atau penyimpanan logo/favicon di database: keputusan arsitektur project menetapkan aset brand sebagai static asset.
 

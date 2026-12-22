@@ -35,6 +35,20 @@ interface GrowthChartCardProps {
  * Kartu chart area pertumbuhan kas / transaksi dengan pill perbandingan periode.
  * Ported langsung dari apps/superadmin/src/pages/DashboardPage.tsx.
  */
+function formatCompactAxis(value: number, unit: string): string {
+  if (unit === "Rp") {
+    if (value >= 1_000_000) {
+      const m = value / 1_000_000;
+      return `${Number.isInteger(m) ? m : m.toFixed(1).replace(".", ",")}jt`;
+    }
+    if (value >= 1_000) {
+      return `${Math.round(value / 1_000)}rb`;
+    }
+    return String(value);
+  }
+  return value.toLocaleString("id-ID");
+}
+
 export default function GrowthChartCard({
   title = "Trend Penerimaan",
   description = "Aktivitas transaksi dalam periode berjalan",
@@ -92,7 +106,7 @@ export default function GrowthChartCard({
         ) : hasData ? (
           <div className="h-[280px] w-full p-4 pt-6">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data} margin={{ top: 0, right: 10, left: -15, bottom: 0 }}>
+              <AreaChart data={data} margin={{ top: 4, right: 12, left: 4, bottom: 0 }}>
                 <defs>
                   <linearGradient id="growthGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#1A6B47" stopOpacity={0.3} />
@@ -113,11 +127,12 @@ export default function GrowthChartCard({
                   dy={8}
                 />
                 <YAxis
+                  width={52}
                   axisLine={false}
                   tickLine={false}
                   tick={{ fill: "#94a3b8", fontSize: 11 }}
-                  dx={-8}
                   allowDecimals={false}
+                  tickFormatter={(v) => formatCompactAxis(Number(v ?? 0), unit)}
                 />
                 <Tooltip
                   contentStyle={{

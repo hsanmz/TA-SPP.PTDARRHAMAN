@@ -11,6 +11,7 @@ import {
   FileText,
   History,
   Receipt,
+  Trash2,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -23,7 +24,7 @@ import {
   type GroupedInvoiceRow,
 } from "@/lib/api/invoices";
 import { listArchivedParents, restoreParent } from "@/lib/api/parents";
-import { listPayments, restoreVoidedPayment } from "@/lib/api/payments";
+import { deleteVoidedPayment, listPayments, restoreVoidedPayment } from "@/lib/api/payments";
 import { getArchivedStudentDetail, listArchivedStudents, restoreStudent } from "@/lib/api/students";
 import { useAuth } from "@/lib/useAuth";
 import { rupiah, tanggal, tanggalJam } from "@/lib/format";
@@ -105,6 +106,10 @@ function ArsipPage() {
   const [invoiceModalTab, setInvoiceModalTab] = useState<"students" | "payments">("students");
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<RestoreTarget | null>(null);
+  const [deletePaymentTarget, setDeletePaymentTarget] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
 
   const { data: counts } = useQuery({
     queryKey: ["archive-counts"],
@@ -228,6 +233,19 @@ function ArsipPage() {
       void qc.invalidateQueries({ queryKey: ["payments"] });
       void qc.invalidateQueries({ queryKey: ["beranda-admin"] });
       void qc.invalidateQueries({ queryKey: ["laporan"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const deletePaymentMut = useMutation({
+    mutationFn: (paymentId: string) => deleteVoidedPayment({ data: { paymentId } }),
+    onSuccess: () => {
+      toast.success("Transaksi dibatalkan berhasil dihapus permanen");
+      setDeletePaymentTarget(null);
+      void qc.invalidateQueries({ queryKey: ["archive-counts"] });
+      void qc.invalidateQueries({ queryKey: ["payments-voided"] });
+      void qc.invalidateQueries({ queryKey: ["payments"] });
+      void qc.invalidateQueries({ queryKey: ["beranda-admin"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -1135,22 +1153,39 @@ function ArsipPage() {
                             {p.voided_at ? tanggalJam(p.voided_at) : tanggalJam(p.created_at)}
                           </td>
                           <td className="py-3 px-4 text-right whitespace-nowrap">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="h-7 px-2.5 rounded-lg text-[11px] gap-1 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
-                              onClick={() =>
-                                setRestoreTarget({
-                                  type: "payment",
-                                  id: p.id,
-                                  label: p.receipt_number ?? p.student_name ?? p.id,
-                                })
-                              }
-                            >
-                              <ArchiveRestore className="h-3 w-3" />
-                              <span>Pulihkan Status</span>
-                            </Button>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2.5 rounded-lg text-[11px] gap-1 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                                onClick={() =>
+                                  setRestoreTarget({
+                                    type: "payment",
+                                    id: p.id,
+                                    label: p.receipt_number ?? p.student_name ?? p.id,
+                                  })
+                                }
+                              >
+                                <ArchiveRestore className="h-3 w-3" />
+                                <span>Pulihkan</span>
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2.5 rounded-lg text-[11px] gap-1 text-rose-danger border-rose-200 hover:bg-rose-50"
+                                onClick={() =>
+                                  setDeletePaymentTarget({
+                                    id: p.id,
+                                    label: p.receipt_number ?? p.student_name ?? p.id,
+                                  })
+                                }
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                <span>Hapus</span>
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -1208,22 +1243,39 @@ function ArsipPage() {
                           {p.voided_at ? tanggalJam(p.voided_at) : tanggalJam(p.created_at)}
                         </div>
                       </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-8 w-full rounded-xl text-xs gap-1.5 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
-                        onClick={() =>
-                          setRestoreTarget({
-                            type: "payment",
-                            id: p.id,
-                            label: p.receipt_number ?? p.student_name ?? p.id,
-                          })
-                        }
-                      >
-                        <ArchiveRestore className="h-3.5 w-3.5" />
-                        <span>Pulihkan Status</span>
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-9 flex-1 rounded-xl text-xs gap-1.5 text-emerald-700 border-emerald-200 hover:bg-emerald-50"
+                          onClick={() =>
+                            setRestoreTarget({
+                              type: "payment",
+                              id: p.id,
+                              label: p.receipt_number ?? p.student_name ?? p.id,
+                            })
+                          }
+                        >
+                          <ArchiveRestore className="h-3.5 w-3.5" />
+                          <span>Pulihkan</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-9 flex-1 rounded-xl text-xs gap-1.5 text-rose-danger border-rose-200 hover:bg-rose-50"
+                          onClick={() =>
+                            setDeletePaymentTarget({
+                              id: p.id,
+                              label: p.receipt_number ?? p.student_name ?? p.id,
+                            })
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Hapus Permanen</span>
+                        </Button>
+                      </div>
                     </div>
                   ))
                 )}
@@ -1596,6 +1648,22 @@ function ArsipPage() {
         message={restoreTarget ? confirmCopy[restoreTarget.type].message : ""}
         confirmLabel="Pulihkan"
         loading={restoreMut.isPending}
+      />
+
+      {/* Dialog Konfirmasi Hapus Permanen Pembayaran Dibatalkan */}
+      <ConfirmDialog
+        isOpen={deletePaymentTarget !== null}
+        onClose={() => setDeletePaymentTarget(null)}
+        onConfirm={() => deletePaymentTarget && deletePaymentMut.mutate(deletePaymentTarget.id)}
+        title="Hapus Permanen Transaksi Dibatalkan?"
+        message={
+          deletePaymentTarget
+            ? `Transaksi "${deletePaymentTarget.label}" beserta lampiran bukti pembayarannya (jika ada) akan dihapus permanen dari database dan tidak dapat dipulihkan kembali.`
+            : ""
+        }
+        confirmLabel="Hapus Permanen"
+        variant="danger"
+        loading={deletePaymentMut.isPending}
       />
     </AppShell>
   );

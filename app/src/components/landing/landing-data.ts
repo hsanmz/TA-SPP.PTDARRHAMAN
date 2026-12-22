@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 
 export const APK_DOWNLOAD_URL = "/downloads/payptd-arrahman.apk";
+export const APK_FILE_NAME = "PayPTD-ArRahman.apk";
+export const APK_SIZE_LABEL = "6,0 MB";
 
 export interface NavItem {
   label: string;
@@ -18,8 +20,8 @@ export interface NavItem {
 }
 
 export const LANDING_NAV_ITEMS: NavItem[] = [
-  { label: "Manfaat", href: "#manfaat" },
   { label: "Fitur", href: "#fitur" },
+  { label: "Instalasi", href: "#instalasi" },
   { label: "Alur", href: "#cara-kerja" },
   { label: "FAQ", href: "#faq" },
 ];
@@ -35,7 +37,7 @@ export const KEY_BENEFITS: BenefitItem[] = [
     icon: Wallet,
     title: "Status tagihan langsung terbaca",
     description:
-      "Wali santri dapat melihat tagihan Lunas, Sebagian (Cicilan), dan Menunggu Verifikasi tanpa menunggu rekap manual dari tata usaha.",
+      "Wali santri dapat melihat tagihan Belum Bayar, Sebagian (Cicilan), Lunas, dan transaksi Menunggu tanpa menunggu rekap manual dari tata usaha.",
   },
   {
     icon: Users,
@@ -45,15 +47,15 @@ export const KEY_BENEFITS: BenefitItem[] = [
   },
   {
     icon: QrCode,
-    title: "Pembayaran fleksibel tanpa bukti tercecer",
+    title: "Bayar online otomatis lewat gateway",
     description:
-      "Unggah bukti transfer rekening langsung dari kamera atau galeri HP, atau bayar melalui QRIS dalam satu alur yang tercatat rapi.",
+      "Bayar satu atau beberapa bulan SPP sekaligus melalui Payment Gateway (Xendit) dengan pilihan QRIS, Virtual Account, atau E-Wallet tanpa kirim bukti manual.",
   },
   {
     icon: FileCheck2,
     title: "E-kuitansi resmi dengan QR verifikasi",
     description:
-      "Setiap pembayaran yang disetujui menerbitkan nomor kuitansi resmi berformat standar Indonesia lengkap dengan QR code keaslian.",
+      "Setiap pembayaran yang terkonfirmasi menerbitkan nomor kuitansi resmi berformat standar Indonesia lengkap dengan QR code keaslian.",
   },
 ];
 
@@ -83,13 +85,13 @@ export const PRODUCT_FEATURES: FeatureItem[] = [
   {
     number: "02",
     category: "Kanal Pembayaran & Infaq",
-    title: "Transfer Bank, QRIS, dan pencatatan kasir yang terpisah jelas",
+    title: "Payment Gateway online, serta pencatatan Tunai dan Transfer di kasir",
     description:
-      "Setiap transaksi mencatat kanal dana secara eksplisit—baik Transfer Rekening dengan bukti transfer, QRIS / Payment Gateway, maupun Tunai di kasir—termasuk nominal Infaq sukarela.",
+      "Wali santri membayar langsung melalui Payment Gateway (QRIS, Virtual Account, dan E-Wallet) dengan konfirmasi otomatis. Pembayaran Tunai atau Transfer Rekening di luar gateway tetap tercatat rapi oleh tata usaha, termasuk nominal Infaq sukarela.",
     highlights: [
-      "Unggah bukti transfer langsung dari HP",
+      "Pembayaran online multi-bulan lewat satu checkout",
       "Opsi menyertakan Infaq bersamaan dengan tagihan",
-      "Verifikasi persetujuan atau penolakan disertai alasan jelas",
+      "Kuitansi gabungan otomatis untuk transaksi multi-item",
     ],
     accent: "gold",
   },
@@ -98,10 +100,10 @@ export const PRODUCT_FEATURES: FeatureItem[] = [
     category: "Kuitansi Resmi",
     title: "E-kuitansi standar ISO A5 siap cetak dan dibagikan",
     description:
-      "Begitu pembayaran dikonfirmasi bagian keuangan, sistem menghasilkan kuitansi bernomor (KWT-...) dengan nominal terbilang, pengesahan digital, dan tautan publik.",
+      "Begitu pembayaran terkonfirmasi, sistem menghasilkan kuitansi bernomor (KWT-...) dengan nominal terbilang, pengesahan digital, dan tautan publik. Untuk banyak tagihan sekaligus, tersedia kuitansi gabungan maupun per item.",
     highlights: [
       "Tautan verifikasi publik melalui QR Code",
-      "Format cetak ISO A5 Landscape (210 × 148 mm)",
+      "Format cetak ISO A5 Landscape (210 x 148 mm)",
       "Salin tautan atau bagikan langsung via WhatsApp",
     ],
     accent: "emerald",
@@ -114,7 +116,7 @@ export const PRODUCT_FEATURES: FeatureItem[] = [
       "Di sisi pengelola, seluruh penerimaan SPP, Non-SPP, Event, Infaq, hingga pengeluaran operasional tercatat per semester maupun keseluruhan.",
     highlights: [
       "Rekap saldo terpisah per kanal pembayaran",
-      "Audit log otomatis untuk setiap mutasi transaksi",
+      "Riwayat konfirmasi, penolakan, dan pembatalan tercatat rapi",
       "Ekspor laporan Excel dan cetak PDF resmi",
     ],
     accent: "gold",
@@ -128,27 +130,77 @@ export interface WorkflowStep {
   note: string;
 }
 
+export interface InstallGuideStep {
+  step: string;
+  title: string;
+  description: string;
+  tip: string;
+  image: string;
+  imageAlt: string;
+}
+
+export const ANDROID_INSTALL_STEPS: InstallGuideStep[] = [
+  {
+    step: "1",
+    title: "Konfirmasi unduhan file APK",
+    description:
+      'Setelah mengetuk tombol Unduh Aplikasi Android, Chrome biasanya menampilkan pesan "File mungkin berbahaya". Ketuk "Tetap download" karena file berasal langsung dari situs resmi pesantren.',
+    tip: "Ukuran file sekitar 6,0 MB. Pastikan kuota dan koneksi internet stabil.",
+    image: "/images/install/step-1-download.jpg",
+    imageAlt:
+      "Tampilan Chrome Android menampilkan dialog konfirmasi Tetap download untuk PayPTD-ArRahman.apk",
+  },
+  {
+    step: "2",
+    title: "Buka file yang selesai diunduh",
+    description:
+      "Tarik panel notifikasi HP atau buka menu titik tiga di Chrome lalu pilih Download. Ketuk file PayPTD-ArRahman.apk yang sudah selesai diunduh.",
+    tip: "Jika tidak ketemu, buka aplikasi File Manager lalu cek folder Download.",
+    image: "/images/install/step-2-open.jpg",
+    imageAlt: "Daftar Download di Chrome Android menampilkan file PayPTD-ArRahman.apk siap dibuka",
+  },
+  {
+    step: "3",
+    title: "Izinkan instalasi dari browser",
+    description:
+      'Jika muncul peringatan sumber tidak dikenal, ketuk Setelan. Aktifkan sakelar "Izinkan dari sumber ini" untuk Chrome (atau aplikasi browser yang Anda pakai), lalu tekan tombol Kembali.',
+    tip: "Izin ini hanya diminta satu kali saat pertama kali memasang APK di luar Play Store.",
+    image: "/images/install/step-3-permission.jpg",
+    imageAlt:
+      "Pengaturan Android menampilkan tombol sakelar Izinkan dari sumber ini dalam posisi aktif",
+  },
+  {
+    step: "4",
+    title: "Ketuk Instal lalu buka aplikasi",
+    description:
+      "Saat dialog pemasangan PayPTD muncul, ketuk Instal dan tunggu beberapa detik hingga selesai. Setelah terpasang, ketuk Buka atau cari ikon PayPTD di layar utama HP.",
+    tip: 'Jika muncul peringatan Google Play Protect, ketuk "Detail lainnya" lalu "Tetap instal".',
+    image: "/images/install/step-4-install.jpg",
+    imageAlt: "Dialog konfirmasi pemasangan aplikasi PayPTD dengan tombol Instal",
+  },
+];
+
 export const WORKFLOW_STEPS: WorkflowStep[] = [
   {
     step: "01",
     title: "Unduh & pasang di HP",
     description:
-      "Ketuk tombol Unduh APK untuk mendapatkan aplikasi Android PayPTD, lalu izinkan pemasangan dari sumber resmi pesantren.",
-    note: "Android 8.0+ · Atau tambahkan ke layar utama browser",
+      "Ketuk tombol Unduh Aplikasi Android untuk mendapatkan file APK PayPTD, lalu ikuti panduan izin pemasangan di atas.",
+    note: "Android 8.0+ (6,0 MB). Pengguna iPhone bisa tambahkan ke layar utama browser.",
   },
   {
     step: "02",
     title: "Masuk dengan akun pesantren",
     description:
       "Buka ikon PayPTD dari layar utama HP. Aplikasi langsung mengarahkan Anda ke halaman masuk menggunakan akun yang diberikan tata usaha.",
-    note: "Tanpa halaman perantara & bebas iklan",
+    note: "Tanpa halaman perantara dan bebas iklan.",
   },
   {
     step: "03",
     title: "Pantau, bayar & simpan kuitansi",
     description:
-      "Pilih tagihan santri, lakukan pembayaran via Transfer Bank atau QRIS, dan unduh e-kuitansi resmi setelah diverifikasi.",
-    note: "Tersedia tautan kuitansi & QR verifikasi",
+      "Pilih tagihan santri, bayar lewat Payment Gateway (QRIS, Virtual Account, atau E-Wallet), lalu simpan e-kuitansi resmi setelah pembayaran terkonfirmasi.",
+    note: "Tersedia tautan kuitansi gabungan dan QR verifikasi.",
   },
 ];
 
@@ -181,7 +233,7 @@ export const TRUST_POINTS: TrustPoint[] = [
     icon: CheckCircle2,
     title: "Sesi Aman & Tercatat",
     description:
-      "Menggunakan autentikasi sesi terenkripsi dan pencatatan audit untuk setiap perubahan status pembayaran.",
+      "Menggunakan autentikasi sesi berbasis token ter-hash SHA-256 serta pencatatan waktu konfirmasi dan alasan penolakan atau pembatalan.",
   },
 ];
 
@@ -197,9 +249,14 @@ export const FAQ_ITEMS: FaqItem[] = [
       "Ya. Setelah aplikasi Android (APK) dipasang dan dibuka dari layar utama HP, Anda tidak akan melihat halaman informasi ini lagi dan langsung diarahkan ke halaman masuk.",
   },
   {
-    question: "Mengapa muncul peringatan saat memasang file APK?",
+    question: 'Mengapa muncul peringatan "File mungkin berbahaya" atau izin sumber tidak dikenal?',
     answer:
-      "Karena berkas aplikasi diunduh langsung dari situs resmi Pesantren Ar-Rahman (di luar Google Play Store), Android meminta izin 'Izinkan dari sumber ini' satu kali di pengaturan perangkat sebelum pemasangan selesai.",
+      'Karena file aplikasi PayPTD diunduh langsung dari situs resmi Pesantren Ar-Rahman (bukan Google Play Store), Chrome dan Android otomatis menampilkan peringatan keamanan standar. Pilih "Tetap download", buka file APK, lalu aktifkan izin "Izinkan dari sumber ini" satu kali pada pengaturan HP. Jika muncul dialog Google Play Protect, ketuk "Detail lainnya" lalu "Tetap instal".',
+  },
+  {
+    question: "Bagaimana jika saya membayar lewat tunai atau transfer bank langsung ke tata usaha?",
+    answer:
+      "Wali santri membayar mandiri di aplikasi melalui Payment Gateway (QRIS, Virtual Account, atau E-Wallet) dengan konfirmasi otomatis. Jika pembayaran dilakukan secara tunai atau transfer rekening langsung ke pesantren, admin tata usaha akan mencatatnya dan e-kuitansi tetap tampil di riwayat Anda.",
   },
   {
     question: "Bagaimana jika saya menggunakan iPhone atau tidak ingin mengunduh APK?",

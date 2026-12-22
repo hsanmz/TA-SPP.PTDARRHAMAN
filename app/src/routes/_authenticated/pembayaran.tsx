@@ -15,14 +15,24 @@ const AdminPembayaranView = lazy(() =>
 type PembayaranSearch = {
   gateway?: string;
   ref?: string;
+  status?: "all" | "pending" | "confirmed" | "rejected" | "voided";
 };
+
+const VALID_PAY_STATUSES = new Set(["all", "pending", "confirmed", "rejected", "voided"]);
 
 export const Route = createFileRoute("/_authenticated/pembayaran")({
   ssr: false,
-  validateSearch: (search: Record<string, unknown>): PembayaranSearch => ({
-    gateway: typeof search["gateway"] === "string" ? search["gateway"] : undefined,
-    ref: typeof search["ref"] === "string" ? search["ref"] : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): PembayaranSearch => {
+    const rawStatus = typeof search["status"] === "string" ? search["status"] : undefined;
+    return {
+      gateway: typeof search["gateway"] === "string" ? search["gateway"] : undefined,
+      ref: typeof search["ref"] === "string" ? search["ref"] : undefined,
+      status:
+        rawStatus && VALID_PAY_STATUSES.has(rawStatus)
+          ? (rawStatus as PembayaranSearch["status"])
+          : undefined,
+    };
+  },
   loader: ({ context }) => {
     if (context.user?.isAdmin) {
       void context.queryClient.prefetchQuery({
@@ -47,12 +57,12 @@ export const Route = createFileRoute("/_authenticated/pembayaran")({
       {
         name: "description",
         content:
-          "Konfirmasi pembayaran masuk: QRIS atau offline, lengkap dengan infaq dan kuitansi bernomor.",
+          "Kelola pembayaran Tunai, Transfer Rekening, dan Payment Gateway (Xendit) lengkap dengan infaq dan kuitansi bernomor.",
       },
       { property: "og:title", content: "Pembayaran — PayPTD" },
       {
         property: "og:description",
-        content: "Konfirmasi pembayaran dan terbitkan kuitansi bernomor.",
+        content: "Kelola pembayaran dan terbitkan kuitansi bernomor.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -77,7 +87,7 @@ function PembayaranPage() {
 
   return (
     <Suspense fallback={<PageLoader />}>
-      <AdminPembayaranView />
+      <AdminPembayaranView initialStatus={searchParams.status} />
     </Suspense>
   );
 }

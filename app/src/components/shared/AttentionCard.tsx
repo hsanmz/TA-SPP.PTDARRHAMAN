@@ -11,6 +11,7 @@ export interface AttentionItem {
   icon: LucideIcon;
   tone: "amber" | "red" | "blue" | "emerald";
   href: string;
+  search?: Record<string, string>;
 }
 
 const TONE = {
@@ -76,6 +77,7 @@ export default function AttentionCard({
               <Link
                 key={item.label}
                 to={item.href}
+                search={item.search}
                 className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-slate-50"
               >
                 <div
@@ -91,8 +93,8 @@ export default function AttentionCard({
                 </span>
                 <span
                   className={cn(
-                    "rounded-full px-2.5 py-0.5 text-xs font-bold text-white",
-                    item.value > 0 ? tone.badge : "bg-slate-200 text-slate-600",
+                    "rounded-full px-2.5 py-0.5 text-xs font-bold",
+                    item.value > 0 ? cn(tone.badge, "text-white") : "bg-slate-200 text-slate-600",
                   )}
                 >
                   {item.value}

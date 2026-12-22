@@ -1027,4 +1027,65 @@ describe("END-TO-END ACCOUNT MANAGEMENT & SCENARIOS AUDIT", () => {
       expect(janRow!.batch_receipt_number).toBe(batchNo);
     });
   });
+
+  // =========================================================================
+  // SCENARIO 14: Permanent Delete Guard for Voided/Rejected Payments
+  // =========================================================================
+  describe("Scenario 14: Permanent Delete Guard for Voided Payments", () => {
+    it("Allows deleting voided payments while blocking deletion of confirmed payments", async () => {
+      const [confirmedRow] = await db
+        .insert(payments)
+        .values({
+          student_id: student1Id,
+          amount: 100_000,
+          infaq_amount: 0,
+          method: "cash",
+          status: "confirmed",
+          receipt_number: "KWT-KEEP-CONF-001",
+          paid_by: adminUserId,
+          confirmed_by: adminUserId,
+          confirmed_at: new Date(),
+          created_at: new Date(),
+        })
+        .returning({ id: payments.id });
+
+      const [voidedRow] = await db
+        .insert(payments)
+        .values({
+          student_id: student1Id,
+          amount: 100_000,
+          infaq_amount: 0,
+          method: "cash",
+          status: "voided",
+          void_reason: "Salah input nominal",
+          voided_by: adminUserId,
+          voided_at: new Date(),
+          paid_by: adminUserId,
+          created_at: new Date(),
+        })
+        .returning({ id: payments.id });
+
+      // Guard blocks confirmed payment deletion
+      const blocked = await db
+        .delete(payments)
+        .where(
+          and(eq(payments.id, confirmedRow!.id), inArray(payments.status, ["voided", "rejected"])),
+        )
+        .returning({ id: payments.id });
+      expect(blocked.length).toBe(0);
+
+      // Guard allows voided payment deletion
+      const removed = await db
+        .delete(payments)
+        .where(
+          and(eq(payments.id, voidedRow!.id), inArray(payments.status, ["voided", "rejected"])),
+        )
+        .returning({ id: payments.id });
+      expect(removed.length).toBe(1);
+      expect(removed[0]!.id).toBe(voidedRow!.id);
+
+      // Cleanup test confirmed row
+      await db.delete(payments).where(eq(payments.id, confirmedRow!.id));
+    });
+  });
 });

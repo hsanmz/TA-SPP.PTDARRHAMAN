@@ -56,7 +56,9 @@ export default function BreakdownCard({
         ) : (
           <ul className="space-y-3.5">
             {sorted.map((r) => {
-              const pct = total > 0 ? Math.round((r.total / total) * 100) : 0;
+              const rawPct = total > 0 ? Math.round((r.total / total) * 100) : 0;
+              const barPct = Math.max(0, Math.min(100, rawPct));
+              const isNegative = r.total < 0;
               return (
                 <li key={r.id}>
                   <div className="flex items-baseline justify-between gap-3">
@@ -67,16 +69,28 @@ export default function BreakdownCard({
                       )}
                     </span>
                     <span className="shrink-0 text-sm tabular-nums">
-                      <span className="font-mono font-semibold text-slate-900">
+                      <span
+                        className={cn(
+                          "font-mono font-semibold",
+                          isNegative ? "text-rose-600" : "text-slate-900",
+                        )}
+                      >
                         {displayValue(r.total)}
                       </span>
-                      <span className="ml-1.5 text-[11px] text-slate-400">{pct}%</span>
+                      <span className="ml-1.5 text-[11px] text-slate-400">
+                        {isNegative ? "defisit" : `${barPct}%`}
+                      </span>
                     </span>
                   </div>
                   <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-emerald-600 transition-all duration-500"
-                      style={{ width: `${pct}%` }}
+                      className={cn(
+                        "h-full rounded-full transition-all duration-500",
+                        isNegative
+                          ? "bg-rose-500"
+                          : "bg-gradient-to-r from-emerald-500 to-emerald-600",
+                      )}
+                      style={{ width: `${isNegative ? Math.min(100, Math.abs(rawPct)) : barPct}%` }}
                     />
                   </div>
                 </li>

@@ -12,6 +12,7 @@ export interface StatCardProps {
   chip?: string;
   iconText?: string;
   to?: string;
+  search?: Record<string, string>;
   actionable?: boolean;
   actionableText?: string;
   sub?: ReactNode;
@@ -29,6 +30,7 @@ export default function StatCard({
   chip = "bg-emerald-500",
   iconText = "text-white",
   to,
+  search,
   actionable,
   actionableText = "Perlu Proses",
   sub,
@@ -74,7 +76,7 @@ export default function StatCard({
 
   if (to) {
     return (
-      <Link to={to} className="block h-full">
+      <Link to={to} search={search} className="block h-full">
         {card}
       </Link>
     );

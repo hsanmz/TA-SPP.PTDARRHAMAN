@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle2, FileText, QrCode, Receipt, ShieldCheck, Upload } from "lucide-react";
+import { CheckCircle2, FileText, QrCode, Receipt, ShieldCheck } from "lucide-react";
 import { BRAND_ASSETS } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +30,7 @@ export function HeroProductCanvas() {
               PayPTD · Portal Wali
             </span>
           </div>
-          <span className="text-[11px] text-[var(--color-slate)] sm:before:content-['—_']">
+          <span className="text-[11px] text-[var(--color-slate)] sm:before:content-['·_']">
             Ar-Rahman
           </span>
         </div>
@@ -130,7 +130,7 @@ function PortalView() {
                 SPP Bulanan · Ahmad Fauzan
               </p>
               <p className="text-[11px] sm:text-xs text-[var(--color-slate)]">
-                Menunggu verifikasi · Rp 650.000
+                Menunggu pembayaran · Rp 650.000
               </p>
             </div>
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-200">
@@ -180,10 +180,10 @@ function PaymentView() {
       <div className="md:col-span-7 rounded-xl border border-[var(--border)] bg-white p-4 sm:p-5 space-y-3.5">
         <div className="border-b border-[var(--border)] pb-2.5">
           <p className="text-xs sm:text-sm font-bold text-[var(--color-obsidian)]">
-            Pilih Kanal Pembayaran
+            Metode Pembayaran Online (Xendit)
           </p>
           <p className="text-[11px] sm:text-xs text-[var(--color-slate)]">
-            Bayar satu bulan atau rentang beberapa bulan SPP sekaligus.
+            Bayar satu bulan atau rentang beberapa bulan SPP sekaligus dalam satu checkout.
           </p>
         </div>
 
@@ -191,36 +191,38 @@ function PaymentView() {
           <div className="rounded-xl border-2 border-[var(--color-emerald-primary)] bg-[var(--color-emerald-light)]/35 p-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[var(--color-emerald-dark)]">
-                Transfer Rekening
+                QRIS &amp; E-Wallet
               </span>
               <CheckCircle2 className="h-4 w-4 text-[var(--color-emerald-primary)]" />
             </div>
             <p className="mt-1 text-[11px] text-[var(--color-slate-dark)]">
-              Unggah foto atau tangkapan layar bukti transfer.
+              Pindai QRIS atau bayar langsung dari aplikasi e-wallet di HP.
             </p>
           </div>
 
           <div className="rounded-xl border border-[var(--border)] bg-white p-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[var(--color-obsidian)]">QRIS / Gateway</span>
+              <span className="text-xs font-bold text-[var(--color-obsidian)]">
+                Virtual Account
+              </span>
               <QrCode className="h-4 w-4 text-[var(--color-slate)]" />
             </div>
             <p className="mt-1 text-[11px] text-[var(--color-slate)]">
-              Pembayaran digital langsung melalui kanal QRIS.
+              Bayar lewat VA BCA, BRI, BNI dengan konfirmasi otomatis.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 rounded-xl border border-dashed border-[var(--border)] bg-[var(--color-ivory)]/50 p-3.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white border border-[var(--border)] text-[var(--color-emerald-primary)]">
-            <Upload className="h-4 w-4" />
+            <ShieldCheck className="h-4 w-4" />
           </div>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[var(--color-obsidian)]">
-              Unggah Bukti Transfer
+              Tanpa Kirim Bukti Manual
             </p>
             <p className="text-[11px] text-[var(--color-slate)]">
-              Format JPG, PNG, atau WebP langsung dari HP.
+              Status lunas dan e-kuitansi terbit otomatis setelah pembayaran berhasil.
             </p>
           </div>
         </div>

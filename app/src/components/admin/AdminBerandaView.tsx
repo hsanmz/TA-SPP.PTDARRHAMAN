@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -39,19 +39,17 @@ type DashboardSummary = {
   cash: number;
   transfer: number;
   payment_gateway: number;
-  qris: number;
-  offline: number;
   infaq: number;
-  infaqCash: number;
-  infaqTransfer: number;
-  infaqGateway: number;
   keluar: number;
   expensesCount?: number;
   pending?: number;
+  pendingGateway?: number;
+  pendingManual?: number;
 };
 
 export function AdminBerandaView({ role, userId }: { role: string | null; userId?: string }) {
   const semester = currentSemester();
+  const qc = useQueryClient();
   const [generating, setGenerating] = useState(false);
   const [periodMode, setPeriodMode] = useState<"semester" | "all">("semester");
 
@@ -80,6 +78,9 @@ export function AdminBerandaView({ role, userId }: { role: string | null; userId
       });
       toast.success(`${count ?? 0} tagihan SPP bulan ini dibuat`);
       void admin.refetch();
+      void qc.invalidateQueries({ queryKey: ["invoices"] });
+      void qc.invalidateQueries({ queryKey: ["beranda-parent"] });
+      void qc.invalidateQueries({ queryKey: ["laporan"] });
     } catch (e) {
       toast.error("Gagal membuat tagihan: " + (e as Error).message);
     } finally {
@@ -103,27 +104,59 @@ export function AdminBerandaView({ role, userId }: { role: string | null; userId
   }
 
   const masuk = admin.data?.summary.masuk ?? 0;
+  const infaq = admin.data?.summary.infaq ?? 0;
   const keluar = admin.data?.summary.keluar ?? 0;
   const saldo = masuk - keluar;
   const pendingCount = admin.data?.summary.pending ?? 0;
+  const pendingGateway = admin.data?.summary.pendingGateway ?? 0;
+  const pendingManual = admin.data?.summary.pendingManual ?? 0;
+
+  const pendingLabel =
+    pendingManual > 0 && pendingGateway === 0
+      ? "Menunggu Verifikasi"
+      : pendingGateway > 0 && pendingManual === 0
+        ? "Menunggu Gateway"
+        : pendingCount > 0
+          ? "Transaksi Menunggu"
+          : "Menunggu Pembayaran";
+
+  const pendingSub =
+    pendingManual > 0 && pendingGateway === 0
+      ? "Bukti manual butuh konfirmasi admin"
+      : pendingGateway > 0 && pendingManual === 0
+        ? "Checkout Xendit belum diselesaikan wali"
+        : pendingCount > 0
+          ? `${pendingGateway} gateway · ${pendingManual} manual`
+          : "Semua transaksi sudah terproses";
+
+  const pendingActionText = pendingManual > 0 ? "Perlu Konfirmasi" : "Cek Status";
 
   const attentionItems: AttentionItem[] = [
     {
-      label: "Pembayaran menunggu verifikasi",
+      label:
+        pendingManual > 0 && pendingGateway > 0
+          ? `Transaksi menunggu (${pendingGateway} gateway, ${pendingManual} manual)`
+          : pendingGateway > 0
+            ? "Checkout Payment Gateway menunggu"
+            : "Pembayaran manual menunggu verifikasi",
       value: pendingCount,
       icon: Clock,
       tone: "amber",
       href: "/pembayaran",
+      search: { status: "pending" },
     },
     {
-      label: "Tagihan santri belum lunas",
+      label: "Tagihan santri belum lunas (semua periode)",
       value: admin.data?.summary.unpaidInvoicesCount ?? 0,
       icon: FileText,
       tone: "blue",
       href: "/tagihan",
     },
     {
-      label: "Pengeluaran kas tercatat",
+      label:
+        periodMode === "all"
+          ? "Pengeluaran kas tercatat (keseluruhan)"
+          : "Pengeluaran kas tercatat (semester ini)",
       value: admin.data?.summary.expensesCount ?? 0,
       icon: TrendingDown,
       tone: "red",
@@ -156,18 +189,13 @@ export function AdminBerandaView({ role, userId }: { role: string | null; userId
     },
   ];
 
+  const breakdownBase = Math.max(masuk, keluar, 1);
   const breakdownRows: BreakdownRow[] = [
     {
       id: "masuk",
       label: "Penerimaan Kas Masuk",
-      sub: "Tunai + Transfer + Payment Gateway",
+      sub: infaq > 0 ? `Termasuk Infaq ${rupiah(infaq)}` : "Tunai + Transfer + Payment Gateway",
       total: masuk,
-    },
-    {
-      id: "infaq",
-      label: "Termasuk Infaq Santri",
-      sub: "Akumulasi infaq seluruh kanal",
-      total: admin.data?.summary.infaq ?? 0,
     },
     {
       id: "keluar",
@@ -177,9 +205,9 @@ export function AdminBerandaView({ role, userId }: { role: string | null; userId
     },
     {
       id: "saldo",
-      label: "Saldo Kas Tersedia",
-      sub: "Penerimaan minus pengeluaran",
-      total: Math.max(0, saldo),
+      label: saldo < 0 ? "Defisit Kas Bersih" : "Saldo Kas Bersih",
+      sub: "Penerimaan dikurangi pengeluaran",
+      total: saldo,
     },
   ];
 
@@ -276,15 +304,16 @@ export function AdminBerandaView({ role, userId }: { role: string | null; userId
           to="/pembayaran"
         />
         <StatCard
-          label="Menunggu Verifikasi"
+          label={pendingLabel}
           value={`${pendingCount} Transaksi`}
-          sub={pendingCount > 0 ? "Ada pembayaran butuh konfirmasi" : "Semua pembayaran selesai"}
+          sub={pendingSub}
           icon={Clock}
           chip="bg-amber-500"
           iconText="text-white"
           actionable={pendingCount > 0}
-          actionableText="Perlu Proses"
+          actionableText={pendingActionText}
           to="/pembayaran"
+          search={{ status: "pending" }}
         />
         <StatCard
           label="Tagihan Belum Lunas"
@@ -334,10 +363,14 @@ export function AdminBerandaView({ role, userId }: { role: string | null; userId
         </Suspense>
         <BreakdownCard
           title="Arus Kas Keuangan"
-          description="Perbandingan penerimaan, infaq, pengeluaran, dan saldo"
+          description={
+            periodMode === "all"
+              ? "Perbandingan penerimaan, pengeluaran, dan saldo bersih (keseluruhan)"
+              : `Perbandingan penerimaan, pengeluaran, dan saldo bersih (Semester ${semester.label})`
+          }
           icon={Scale}
           rows={breakdownRows}
-          total={masuk + keluar + (admin.data?.summary.outstanding ?? 0)}
+          total={masuk === 0 && keluar === 0 ? 0 : breakdownBase}
           formatValue={rupiah}
         />
       </div>

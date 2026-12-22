@@ -11,7 +11,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Aplikasi resmi Pesantren Tahfidz Qur'an dan Digital Ar-Rahman untuk memantau tagihan SPP, kegiatan santri, pembayaran transfer & QRIS, serta e-kuitansi ber-QR code.",
+          "Aplikasi resmi Pesantren Tahfidz Qur'an dan Digital Ar-Rahman untuk memantau tagihan SPP, kegiatan santri, pembayaran online via Payment Gateway (QRIS, VA, E-Wallet), e-kuitansi ber-QR code, dan panduan instalasi Android.",
       },
       {
         property: "og:title",
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/")({
       {
         property: "og:description",
         content:
-          "Pantau tagihan SPP bulanan, kegiatan pesantren, pembayaran transfer atau QRIS, dan e-kuitansi resmi ber-QR code dalam satu aplikasi.",
+          "Pantau tagihan SPP bulanan, kegiatan pesantren, pembayaran online QRIS, VA, atau E-Wallet, dan e-kuitansi resmi ber-QR code beserta panduan instalasi Android.",
       },
       { property: "og:type", content: "website" },
       { property: "og:image", content: "/icon-512.png" },

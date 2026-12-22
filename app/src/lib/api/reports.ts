@@ -1,9 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
-import { and, desc, eq, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db/client";
-import { events, expenses, invoices, payments, schoolSettings } from "../../../drizzle/schema";
+import {
+  events,
+  expenses,
+  invoices,
+  payments,
+  schoolSettings,
+  sppSettings,
+  students,
+} from "../../../drizzle/schema";
 import { requireAdmin } from "@/lib/backend/auth";
+import { sppAmountForStudent } from "@/lib/backend/spp";
+import { BULAN } from "@/lib/format";
+import { buildSemester } from "@/lib/semester";
 import {
   PAYMENT_CHANNELS,
   normalizePaymentChannel,
@@ -264,4 +275,295 @@ export const updateSchoolProfile = createServerFn({ method: "POST" })
       updated_at: new Date(),
     });
     return { ok: true };
+  });
+
+export type SemesterSppCellStatus = "paid" | "partial" | "unpaid" | "not_generated";
+
+export interface SemesterSppMonthMeta {
+  year: number;
+  month: number;
+  label: string;
+  shortLabel: string;
+}
+
+export interface SemesterSppCell {
+  year: number;
+  month: number;
+  status: SemesterSppCellStatus;
+  invoice_id: string | null;
+  amount: number;
+  paid_amount: number;
+  remaining: number;
+}
+
+export interface SemesterSppStudentRow {
+  student_id: string;
+  nis: string;
+  full_name: string;
+  class_name: string | null;
+  grade_level: number | null;
+  student_status: "active" | "graduated" | "inactive";
+  tariff: number | null;
+  months: SemesterSppCell[];
+  paidCount: number;
+  partialCount: number;
+  unpaidCount: number;
+  notGeneratedCount: number;
+  totalAmount: number;
+  totalPaid: number;
+  totalRemaining: number;
+  overallStatus: "paid" | "partial" | "unpaid" | "none";
+}
+
+export interface SemesterSppRecap {
+  semester: {
+    key: string;
+    label: string;
+    startYear: number;
+    type: "ganjil" | "genap";
+    months: SemesterSppMonthMeta[];
+  };
+  school: {
+    name: string;
+    short_name: string;
+    address: string | null;
+    phone: string | null;
+    tagline: string | null;
+  };
+  classes: string[];
+  rows: SemesterSppStudentRow[];
+  summary: {
+    totalStudents: number;
+    fullyPaidStudents: number;
+    withUnpaidStudents: number;
+    notGeneratedStudents: number;
+    totalBilled: number;
+    totalCollected: number;
+    totalOutstanding: number;
+    monthlyTotals: Array<{
+      year: number;
+      month: number;
+      label: string;
+      paidCount: number;
+      partialCount: number;
+      unpaidCount: number;
+      notGeneratedCount: number;
+      collected: number;
+      outstanding: number;
+    }>;
+  };
+}
+
+export const getSemesterSppRecap = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      startYear: z.number().int().min(2000).max(2100),
+      type: z.enum(["ganjil", "genap"]),
+    }),
+  )
+  .handler(async ({ data }): Promise<SemesterSppRecap> => {
+    await requireAdmin();
+    const sem = buildSemester(data.startYear, data.type);
+    const monthMeta: SemesterSppMonthMeta[] = sem.months.map((m) => {
+      const name = BULAN[m.month - 1] ?? String(m.month);
+      return {
+        year: m.year,
+        month: m.month,
+        label: `${name} ${m.year}`,
+        shortLabel: name.slice(0, 3),
+      };
+    });
+    const periodKeys = new Set(sem.months.map((m) => `${m.year}-${m.month}`));
+    const years = Array.from(new Set(sem.months.map((m) => m.year)));
+
+    const [allStudents, sppInvoices, activeSettings, schoolRow] = await Promise.all([
+      db
+        .select()
+        .from(students)
+        .where(isNull(students.deleted_at))
+        .orderBy(asc(students.class_name), asc(students.full_name))
+        .all(),
+      years.length > 0
+        ? db
+            .select({
+              id: invoices.id,
+              student_id: invoices.student_id,
+              period_year: invoices.period_year,
+              period_month: invoices.period_month,
+              amount: invoices.amount,
+              paid_amount: invoices.paid_amount,
+              status: invoices.status,
+            })
+            .from(invoices)
+            .where(
+              and(
+                eq(invoices.type, "spp"),
+                isNull(invoices.deleted_at),
+                inArray(invoices.period_year, years),
+              ),
+            )
+            .all()
+        : Promise.resolve([]),
+      db.select().from(sppSettings).where(eq(sppSettings.active, true)).all(),
+      db.select().from(schoolSettings).where(eq(schoolSettings.id, 1)).get(),
+    ]);
+
+    const invoiceMap = new Map<string, (typeof sppInvoices)[number]>();
+    const studentsWithInvoice = new Set<string>();
+    for (const inv of sppInvoices) {
+      if (!inv.period_year || !inv.period_month) continue;
+      if (inv.status === "cancelled") continue;
+      const pk = `${inv.period_year}-${inv.period_month}`;
+      if (!periodKeys.has(pk)) continue;
+      invoiceMap.set(`${inv.student_id}|${pk}`, inv);
+      studentsWithInvoice.add(inv.student_id);
+    }
+
+    const relevantStudents = allStudents.filter(
+      (s) => s.status === "active" || studentsWithInvoice.has(s.id),
+    );
+
+    const monthlyTotals = monthMeta.map((m) => ({
+      year: m.year,
+      month: m.month,
+      label: m.label,
+      paidCount: 0,
+      partialCount: 0,
+      unpaidCount: 0,
+      notGeneratedCount: 0,
+      collected: 0,
+      outstanding: 0,
+    }));
+
+    const rows: SemesterSppStudentRow[] = relevantStudents.map((st) => {
+      const tariff = activeSettings.length > 0 ? sppAmountForStudent(st, activeSettings) : null;
+      let paidCount = 0;
+      let partialCount = 0;
+      let unpaidCount = 0;
+      let notGeneratedCount = 0;
+      let totalAmount = 0;
+      let totalPaid = 0;
+      let totalRemaining = 0;
+
+      const months: SemesterSppCell[] = sem.months.map((m, idx) => {
+        const pk = `${m.year}-${m.month}`;
+        const inv = invoiceMap.get(`${st.id}|${pk}`);
+        const mt = monthlyTotals[idx]!;
+
+        if (!inv) {
+          notGeneratedCount += 1;
+          mt.notGeneratedCount += 1;
+          return {
+            year: m.year,
+            month: m.month,
+            status: "not_generated",
+            invoice_id: null,
+            amount: tariff ?? 0,
+            paid_amount: 0,
+            remaining: 0,
+          };
+        }
+
+        const amount = Number(inv.amount ?? 0);
+        const paid = Math.min(amount, Number(inv.paid_amount ?? 0));
+        const remaining = Math.max(0, amount - paid);
+        const status: SemesterSppCellStatus =
+          inv.status === "paid" || remaining === 0 ? "paid" : paid > 0 ? "partial" : "unpaid";
+
+        totalAmount += amount;
+        totalPaid += paid;
+        totalRemaining += remaining;
+        mt.collected += paid;
+        mt.outstanding += remaining;
+
+        if (status === "paid") {
+          paidCount += 1;
+          mt.paidCount += 1;
+        } else if (status === "partial") {
+          partialCount += 1;
+          mt.partialCount += 1;
+        } else {
+          unpaidCount += 1;
+          mt.unpaidCount += 1;
+        }
+
+        return {
+          year: m.year,
+          month: m.month,
+          status,
+          invoice_id: inv.id,
+          amount,
+          paid_amount: paid,
+          remaining,
+        };
+      });
+
+      const overallStatus: SemesterSppStudentRow["overallStatus"] =
+        paidCount === sem.months.length
+          ? "paid"
+          : unpaidCount === 0 && partialCount === 0
+            ? "none"
+            : paidCount > 0 || partialCount > 0
+              ? "partial"
+              : "unpaid";
+
+      return {
+        student_id: st.id,
+        nis: st.nis,
+        full_name: st.full_name,
+        class_name: st.class_name,
+        grade_level: st.grade_level,
+        student_status: st.status,
+        tariff,
+        months,
+        paidCount,
+        partialCount,
+        unpaidCount,
+        notGeneratedCount,
+        totalAmount,
+        totalPaid,
+        totalRemaining,
+        overallStatus,
+      };
+    });
+
+    const classes = Array.from(
+      new Set(rows.map((r) => r.class_name?.trim()).filter((c): c is string => Boolean(c))),
+    ).sort((a, b) => a.localeCompare(b, "id"));
+
+    const fullyPaidStudents = rows.filter((r) => r.overallStatus === "paid").length;
+    const withUnpaidStudents = rows.filter((r) => r.unpaidCount > 0 || r.partialCount > 0).length;
+    const notGeneratedStudents = rows.filter((r) => r.overallStatus === "none").length;
+    const totalBilled = rows.reduce((s, r) => s + r.totalAmount, 0);
+    const totalCollected = rows.reduce((s, r) => s + r.totalPaid, 0);
+    const totalOutstanding = rows.reduce((s, r) => s + r.totalRemaining, 0);
+
+    return {
+      semester: {
+        key: sem.key,
+        label: sem.label,
+        startYear: sem.startYear,
+        type: sem.type,
+        months: monthMeta,
+      },
+      school: {
+        name: schoolRow?.name ?? "Pesantren Tahfidz Qur'an dan Digital Ar-Rahman",
+        short_name: schoolRow?.short_name ?? "Ar-Rahman",
+        address: schoolRow?.address ?? null,
+        phone: schoolRow?.phone ?? null,
+        tagline: schoolRow?.tagline ?? null,
+      },
+      classes,
+      rows,
+      summary: {
+        totalStudents: rows.length,
+        fullyPaidStudents,
+        withUnpaidStudents,
+        notGeneratedStudents,
+        totalBilled,
+        totalCollected,
+        totalOutstanding,
+        monthlyTotals,
+      },
+    };
   });

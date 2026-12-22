@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "bun:test";
+import * as XLSX from "xlsx";
 import { hashPassword, verifyPassword, randomToken, sha256Hex } from "../lib/backend/crypto";
 import {
   createSession,
@@ -10,6 +11,9 @@ import {
 import { db } from "../lib/db/client";
 import { users, sessions, userRoles } from "../../drizzle/schema";
 import { eq } from "drizzle-orm";
+import { deleteStoredProof, setServerEnv } from "../lib/storage";
+import { buildSemesterSppXlsxBytes } from "../lib/xlsx-styled";
+import type { SemesterSppRecap } from "../lib/api/reports";
 
 describe("UNIT & CRYPTO AUTHENTICATION AUDIT", () => {
   describe("Cryptographic Hashing & Verification (PBKDF2-SHA256)", () => {
@@ -169,6 +173,168 @@ describe("UNIT & CRYPTO AUTHENTICATION AUDIT", () => {
       expect(parentUser.role).toBe("parent");
       expect(parentUser.isSuperadmin).toBe(false);
       expect(parentUser.isAdmin).toBe(false);
+    });
+  });
+
+  describe("Styled Semester SPP Excel Export & Proof Cleanup", () => {
+    it("generates a valid .xlsx workbook readable by SheetJS with Kop, rows, and totals", () => {
+      const mockRecap: SemesterSppRecap = {
+        semester: {
+          key: "2026-ganjil",
+          label: "Ganjil 2026/2027",
+          startYear: 2026,
+          type: "ganjil",
+          months: [
+            { year: 2026, month: 7, label: "Juli 2026", shortLabel: "Jul" },
+            { year: 2026, month: 8, label: "Agustus 2026", shortLabel: "Agu" },
+            { year: 2026, month: 9, label: "September 2026", shortLabel: "Sep" },
+            { year: 2026, month: 10, label: "Oktober 2026", shortLabel: "Okt" },
+            { year: 2026, month: 11, label: "November 2026", shortLabel: "Nov" },
+            { year: 2026, month: 12, label: "Desember 2026", shortLabel: "Des" },
+          ],
+        },
+        school: {
+          name: "Pesantren Tahfidz Qur'an & Digital Ar-Rahman",
+          short_name: "Ar-Rahman",
+          address: "Jl. Contoh Pesantren No. 1",
+          phone: "081234567890",
+          tagline: null,
+        },
+        classes: ["7A"],
+        rows: [
+          {
+            student_id: "st-1",
+            nis: "24001",
+            full_name: "Ahmad Fauzan",
+            class_name: "7A",
+            grade_level: 7,
+            student_status: "active",
+            tariff: 350_000,
+            months: [
+              {
+                year: 2026,
+                month: 7,
+                status: "paid",
+                invoice_id: "i1",
+                amount: 350_000,
+                paid_amount: 350_000,
+                remaining: 0,
+              },
+              {
+                year: 2026,
+                month: 8,
+                status: "partial",
+                invoice_id: "i2",
+                amount: 350_000,
+                paid_amount: 200_000,
+                remaining: 150_000,
+              },
+              {
+                year: 2026,
+                month: 9,
+                status: "unpaid",
+                invoice_id: "i3",
+                amount: 350_000,
+                paid_amount: 0,
+                remaining: 350_000,
+              },
+              {
+                year: 2026,
+                month: 10,
+                status: "not_generated",
+                invoice_id: null,
+                amount: 350_000,
+                paid_amount: 0,
+                remaining: 0,
+              },
+              {
+                year: 2026,
+                month: 11,
+                status: "not_generated",
+                invoice_id: null,
+                amount: 350_000,
+                paid_amount: 0,
+                remaining: 0,
+              },
+              {
+                year: 2026,
+                month: 12,
+                status: "not_generated",
+                invoice_id: null,
+                amount: 350_000,
+                paid_amount: 0,
+                remaining: 0,
+              },
+            ],
+            paidCount: 1,
+            partialCount: 1,
+            unpaidCount: 1,
+            notGeneratedCount: 3,
+            totalAmount: 1_050_000,
+            totalPaid: 550_000,
+            totalRemaining: 500_000,
+            overallStatus: "partial",
+          },
+        ],
+        summary: {
+          totalStudents: 1,
+          fullyPaidStudents: 0,
+          withUnpaidStudents: 1,
+          notGeneratedStudents: 0,
+          totalBilled: 1_050_000,
+          totalCollected: 550_000,
+          totalOutstanding: 500_000,
+          monthlyTotals: [],
+        },
+      };
+
+      const bytes = buildSemesterSppXlsxBytes(mockRecap);
+      expect(bytes.byteLength).toBeGreaterThan(2000);
+
+      const wb = XLSX.read(bytes, { type: "array" });
+      expect(wb.SheetNames).toContain("Rekap SPP Ganjil");
+      const sheet = wb.Sheets["Rekap SPP Ganjil"]!;
+      const grid = XLSX.utils.sheet_to_json<(string | number)[]>(sheet, { header: 1 });
+
+      expect(String(grid[0]?.[0] ?? "")).toContain("AR-RAHMAN");
+      expect(String(grid[1]?.[0] ?? "")).toContain("GANJIL 2026/2027");
+      expect(grid[9]?.[2]).toBe("Ahmad Fauzan");
+      expect(grid[9]?.[4]).toBe("LUNAS");
+      expect(String(grid[9]?.[5] ?? "")).toContain("SEBAGIAN");
+      expect(String(grid[9]?.[6] ?? "")).toContain("BELUM");
+      expect(grid[9]?.[11]).toBe(550_000);
+      expect(grid[9]?.[12]).toBe(500_000);
+      expect(grid[10]?.[0]).toBe("TOTAL KESELURUHAN");
+    });
+
+    it("deleteStoredProof only deletes internal /api/proofs/:id entries from DB_STORAGE", async () => {
+      const deletedIds: unknown[] = [];
+      setServerEnv({
+        DB_STORAGE: {
+          prepare: (query: string) => ({
+            bind: (...args: unknown[]) => ({
+              run: async () => {
+                if (query.includes("DELETE FROM payment_proofs")) {
+                  deletedIds.push(args[0]);
+                }
+                return { ok: true };
+              },
+              first: async () => null,
+              all: async () => ({ results: [] }),
+            }),
+          }),
+        },
+      });
+
+      await deleteStoredProof("https://res.cloudinary.com/demo/image/upload/v1/abc.webp");
+      await deleteStoredProof("data:image/webp;base64,AAAA");
+      await deleteStoredProof(null);
+      expect(deletedIds.length).toBe(0);
+
+      await deleteStoredProof("/api/proofs/proof-uuid-123");
+      expect(deletedIds).toEqual(["proof-uuid-123"]);
+
+      setServerEnv({});
     });
   });
 });

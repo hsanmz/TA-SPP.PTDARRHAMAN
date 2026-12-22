@@ -150,3 +150,23 @@ export async function persistProof(
     return dataUrlOrUrl;
   }
 }
+
+/**
+ * Menghapus record bukti pembayaran di D1 (`payment_proofs`) bila `proofUrl`
+ * menunjuk ke endpoint internal `/api/proofs/:id`.
+ * Aman dipanggil pada lingkungan lokal / non-D1 (no-op).
+ */
+export async function deleteStoredProof(proofUrl: string | null | undefined): Promise<void> {
+  if (!proofUrl || !proofUrl.startsWith("/api/proofs/")) return;
+  const id = proofUrl.replace("/api/proofs/", "").split("/")[0]?.split("?")[0]?.trim();
+  if (!id) return;
+
+  const d1 = getD1Storage();
+  if (!d1) return;
+
+  try {
+    await d1.prepare("DELETE FROM payment_proofs WHERE id = ?").bind(id).run();
+  } catch (err) {
+    console.error("[storage] gagal menghapus bukti pembayaran dari D1:", err);
+  }
+}

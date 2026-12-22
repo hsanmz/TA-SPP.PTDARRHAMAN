@@ -119,11 +119,11 @@ const channelFilters: [ChannelFilter, string][] = [
   ["payment_gateway", "Payment Gateway"],
 ];
 
-export function AdminPembayaranView() {
+export function AdminPembayaranView({ initialStatus }: { initialStatus?: PayStatus } = {}) {
   const navigate = useNavigate();
   const { role, isAdmin, user } = useAuth();
   const qc = useQueryClient();
-  const [tab, setTab] = useState<PayStatus>("all");
+  const [tab, setTab] = useState<PayStatus>(initialStatus ?? "all");
   const [channel, setChannel] = useState<ChannelFilter>("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);

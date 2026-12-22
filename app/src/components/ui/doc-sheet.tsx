@@ -57,12 +57,15 @@ export const SYSTEM_DOCS: Record<string, DocItem> = {
       },
       {
         number: 3,
-        title: "Verifikasi Pembayaran & QRIS",
+        title: "Status Pembayaran & Payment Gateway",
         icon: ShieldAlert,
         content: (
           <p className="text-xs text-slate-600 leading-relaxed bg-amber-50/80 p-3.5 rounded-xl border border-amber-200/80 text-amber-950">
-            Pembayaran transfer manual atau unggah bukti transfer memerlukan persetujuan di menu
-            Pembayaran. Pembayaran instan QRIS diverifikasi langsung oleh sistem secara real-time.
+            Wali santri membayar melalui <strong>Payment Gateway (Xendit)</strong> yang mendukung
+            QRIS, Virtual Account, dan E-Wallet dengan konfirmasi otomatis. Pembayaran{" "}
+            <strong>Tunai</strong> atau <strong>Transfer Rekening</strong> dicatat langsung oleh
+            admin di menu Pembayaran. Transaksi berstatus menunggu berasal dari checkout gateway
+            yang belum selesai atau transaksi manual lama yang butuh konfirmasi.
           </p>
         ),
       },
