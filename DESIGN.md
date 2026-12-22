@@ -538,6 +538,7 @@ Komponen navigasi dashboard dan layout chrome disinkronkan 100% identik dengan p
    - `BrandMark`: menampilkan mark resmi sekolah (`/brand-mark.png` via `BRAND_ASSETS.faviconUrl`), dan bila kosong menyediakan fallback monogram kaligrafi Arab `"ار"` (Ar-Rahman) di atas tile gradient emerald mewah (`bg-gradient-to-br from-primary to-[#145337]`).
 3. **Header Utama Minimalis & Bersih (`DashboardHeader`):**
    - Bar navigasi atas sticky dengan latar belakang kaca putih transparan (`bg-white/70 backdrop-blur-xl border-b border-border h-14`).
+   - Wajib menjaga `html` dan `body` menggunakan `overflow-x: clip` (bukan `overflow-x: hidden`) serta `<main>` pada `DashboardShell` menggunakan `overflow-x-clip` tanpa `overflow-y-auto`, agar elemen `position: sticky` (sidebar desktop, header desktop & mobile, landing header, dan panel ringkasan `/bayar`) tetap menempel terhadap viewport saat halaman di-scroll.
    - Tombol burger menu untuk membuka navigasi di layar mobile (`md:hidden`).
    - Sesuai standar `apps/ppdb` dan `apps/superadmin`, bar atas dijaga tetap bersih tanpa duplikasi judul halaman (`title`), sehingga fokus visual pengguna langsung tertuju pada kartu judul halaman (`PageHeaderCard`) di area konten.
    - Kolom Semantic Search dengan shortcut keyboard `Ctrl+K` untuk pencarian instan seluruh menu dan fitur sistem.
