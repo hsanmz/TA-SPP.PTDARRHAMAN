@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-labelledby="title desc">
+<title id="title">Flowchart Proses Bisnis PayPTD</title>
+<desc id="desc">Alur pembayaran SPP dan tagihan non-SPP melalui jalur online atau manual. Pada jalur manual, orang tua transfer ke rekening admin pesantren atau menyerahkan uang tunai kepada admin. Admin kemudian menginput transaksi dan mengunggah bukti transfer atau kuitansi penerimaan tunai sebagai dokumentasi transaksi.</desc>
+<defs>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 L10 5 L0 9Z" fill="#176044"/></marker>
+  <marker id="arr-gold" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 L10 5 L0 9Z" fill="#B7791F"/></marker>
+  <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 L10 5 L0 9Z" fill="#C24141"/></marker>
+  <filter id="shadow" x="-15%" y="-20%" width="130%" height="145%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#183B2D" flood-opacity=".10"/></filter>
+  <style>
+    text{font-family:Inter,"Segoe UI",Arial,sans-serif;letter-spacing:.05px}
+    .node{filter:url(#shadow);stroke-width:1.8}
+    .main{fill:#F0F8F3;stroke:#176044}
+    .online{fill:#FFFAEF;stroke:#D5A83B}
+    .manual{fill:#F0F8F3;stroke:#176044}
+    .decision{fill:#FFF7E3;stroke:#D5A83B;stroke-width:2}
+    .heading{font-size:13px;font-weight:700;text-anchor:middle;fill:#14543B}
+    .sub{font-size:11.5px;text-anchor:middle;fill:#287653}
+    .online-h{font-size:13px;font-weight:700;text-anchor:middle;fill:#855514}
+    .online-s{font-size:11.5px;text-anchor:middle;fill:#94651E}
+    .decision-h{font-size:12px;font-weight:700;text-anchor:middle;fill:#855514}
+    .line{fill:none;stroke:#176044;stroke-width:2;marker-end:url(#arr-green)}
+    .gold-line{fill:none;stroke:#B7791F;stroke-width:2;marker-end:url(#arr-gold)}
+    .red-line{fill:none;stroke:#C24141;stroke-width:2;marker-end:url(#arr-red)}
+    .branch{font-size:11px;font-weight:700;text-anchor:middle}
+  </style>
+</defs>
+<rect width="1200" height="800" fill="#F3F6F3"/>
+<rect x="16" y="16" width="1168" height="768" rx="18" fill="#FFFFFF" stroke="#E4EBE5" stroke-width="1.4"/>
+
+<!-- Alur utama -->
+<rect x="55" y="55" width="130" height="48" rx="24" fill="#14543B"/>
+<text x="120" y="84" fill="#FFFFFF" font-size="14" font-weight="700" text-anchor="middle">Mulai</text>
+<path class="line" d="M185 79 H225"/>
+<rect class="node main" x="230" y="50" width="280" height="58" rx="10"/>
+<text class="heading" x="370" y="75">Admin Kelola Data Santri, Tarif SPP,</text>
+<text class="sub" x="370" y="94">&amp; Tagihan Non-SPP / Event</text>
+<path class="line" d="M510 79 H550"/>
+<rect class="node main" x="555" y="50" width="250" height="58" rx="10"/>
+<text class="heading" x="680" y="75">Wali Murid Login Portal</text>
+<text class="sub" x="680" y="94">&amp; Pilih Tagihan (Rentang Bulan)</text>
+<path class="line" d="M805 79 H845"/>
+<polygon class="decision" points="965,38 1085,79 965,120 845,79"/>
+<text class="decision-h" x="965" y="75">Pilih Metode</text>
+<text class="decision-h" x="965" y="91">Pembayaran?</text>
+
+<!-- Jalur online -->
+<path class="gold-line" d="M895 105 V155 H300 V190"/>
+<rect x="425" y="140" width="235" height="24" rx="12" fill="#FFF7E3" stroke="#D5A83B"/>
+<text x="542" y="156" class="branch" fill="#855514">Jalur Online (Midtrans)</text>
+<rect class="node online" x="145" y="195" width="310" height="58" rx="10"/>
+<text class="online-h" x="300" y="220">Generate Snap Token Midtrans</text>
+<text class="online-s" x="300" y="239">Wali Murid Bayar via QRIS / VA / E-Wallet</text>
+<path class="gold-line" d="M300 253 V290"/>
+<rect class="node online" x="145" y="295" width="310" height="58" rx="10"/>
+<text class="online-h" x="300" y="320">Midtrans Kirim Webhook Callback</text>
+<text class="online-s" x="300" y="339">Validasi Signature &amp; Status Settlement</text>
+
+<!-- Jalur manual: alur sesuai proses operasional -->
+<path class="line" d="M965 120 V155 H900 V190"/>
+<rect x="780" y="140" width="240" height="24" rx="12" fill="#F0F8F3" stroke="#176044"/>
+<text x="900" y="156" class="branch" fill="#14543B">Jalur Manual (Admin Pesantren)</text>
+
+<rect class="node manual" x="735" y="195" width="330" height="66" rx="10"/>
+<text class="heading" x="900" y="220">Orang Tua Melakukan Pembayaran</text>
+<text class="sub" x="900" y="240">Transfer ke Rekening Admin / Serahkan Tunai</text>
+
+<path class="line" d="M900 261 V291"/>
+<rect class="node manual" x="735" y="296" width="330" height="76" rx="10"/>
+<text class="heading" x="900" y="321">Admin Pesantren Input Pembayaran</text>
+<text class="sub" x="900" y="342">Input nominal, tanggal, metode, dan identitas santri</text>
+<text class="sub" x="900" y="358">ke sistem PayPTD</text>
+
+<path class="line" d="M900 372 V400"/>
+<rect class="node manual" x="735" y="405" width="330" height="66" rx="10"/>
+<text class="heading" x="900" y="430">Admin Wajib Melampirkan Bukti</text>
+<text class="sub" x="900" y="450">Bukti Transfer / Kuitansi Penerimaan Tunai</text>
+
+<path class="line" d="M900 471 V496"/>
+
+
+
+<!-- Reject -->
+
+
+<!-- Penggabungan kedua jalur -->
+<path class="line" d="M300 353 V615 H445"/>
+<text x="320" y="600" fill="#14543B" font-size="11" font-weight="700">Settlement</text>
+<path class="line" d="M900 471 V615 H755"/>
+<text x="915" y="590" fill="#14543B" font-size="11" font-weight="700">Input + bukti tersimpan</text>
+
+<rect x="450" y="590" width="300" height="58" rx="10" fill="#14543B" filter="url(#shadow)"/>
+<text x="600" y="615" fill="#FFFFFF" font-size="14" font-weight="700" text-anchor="middle">Update Status Lunas</text>
+<text x="600" y="635" fill="#D9F0E2" font-size="12" text-anchor="middle">Transaksi Atomik + Audit Log di Cloudflare D1</text>
+
+<path class="line" d="M600 648 V675"/>
+<rect class="node main" x="165" y="680" width="340" height="58" rx="10"/>
+<text class="heading" x="335" y="705">Terbitkan E-Kuitansi Digital + QR HMAC</text>
+<text class="sub" x="335" y="725">Siap Cetak &amp; Bagikan ke WhatsApp Wali</text>
+<path class="line" d="M505 709 H695"/>
+<rect class="node main" x="700" y="680" width="340" height="58" rx="10"/>
+<text class="heading" x="870" y="705">Update Rekap Kas &amp; Laporan Keuangan</text>
+<text class="sub" x="870" y="725">Arus Kas, Matriks SPP 12 Bulan, Ekspor Excel/PDF</text>
+<path class="line" d="M870 738 V758"/>
+<rect x="805" y="760" width="130" height="30" rx="15" fill="#14543B"/>
+<text x="870" y="780" fill="#FFFFFF" font-size="13" font-weight="700" text-anchor="middle">Selesai</text>
+</svg>

@@ -1,0 +1,164 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 1190" width="1300" height="1190" font-family="Inter, 'Segoe UI', Arial, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+<defs>
+<marker id="mg" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#14573E"/></marker>
+<marker id="ma" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C98A1B"/></marker>
+</defs>
+<rect x="10" y="10" width="1280" height="1170" rx="22" fill="#fff" stroke="#E3E8E5" stroke-width="1.5"/>
+<text x="44" y="46" font-size="21" font-weight="700" fill="#14573E">Sequence Diagram — Alur Pembayaran</text>
+<text x="44" y="66" font-size="12" fill="#5B6B63">Jalur online (Midtrans) dan jalur manual (verifikasi kasir) · berujung pada status Lunas &amp; E-Kuitansi</text>
+<rect x="30" y="244" width="1240" height="368" rx="10" fill="#FFF8E8"/>
+<rect x="30" y="612" width="1240" height="272" rx="10" fill="#F0F7F3"/>
+<rect x="30" y="254" width="1240" height="358" fill="#FFF8E8"/>
+<rect x="30" y="612" width="1240" height="12" fill="#F0F7F3"/>
+<rect x="30" y="872" width="1240" height="12" fill="#F0F7F3"/>
+<rect x="30" y="244" width="1240" height="640" rx="10" fill="none" stroke="#14573E" stroke-width="1.8"/>
+<line x1="30" y1="612" x2="1270" y2="612" stroke="#14573E" stroke-width="1.6" stroke-dasharray="8,6"/>
+<rect x="30" y="912" width="1240" height="124" rx="10" fill="#E6F1EB" stroke="#14573E" stroke-width="1.8"/>
+<line x1="130" y1="130" x2="130" y2="1064" stroke="#9AA9A1" stroke-width="1.4" stroke-dasharray="6,5"/>
+<line x1="400" y1="130" x2="400" y2="1064" stroke="#9AA9A1" stroke-width="1.4" stroke-dasharray="6,5"/>
+<line x1="700" y1="130" x2="700" y2="1064" stroke="#9AA9A1" stroke-width="1.4" stroke-dasharray="6,5"/>
+<line x1="980" y1="130" x2="980" y2="1064" stroke="#9AA9A1" stroke-width="1.4" stroke-dasharray="6,5"/>
+<line x1="1180" y1="130" x2="1180" y2="1064" stroke="#9AA9A1" stroke-width="1.4" stroke-dasharray="6,5"/>
+<rect x="124.0" y="174" width="12" height="32" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="124.0" y="416" width="12" height="32" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="124.0" y="656" width="12" height="32" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="124.0" y="994" width="12" height="32" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="394.0" y="296" width="12" height="212" rx="2" fill="#FFF8E8" stroke="#C98A1B" stroke-width="1.6"/>
+<rect x="694.0" y="174" width="12" height="32" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="694.0" y="296" width="12" height="92" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="694.0" y="476" width="12" height="92" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="694.0" y="656" width="12" height="212" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="694.0" y="934" width="12" height="92" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="974.0" y="536" width="12" height="32" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="974.0" y="716" width="12" height="32" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="974.0" y="836" width="12" height="32" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="974.0" y="934" width="12" height="32" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<rect x="1174.0" y="776" width="12" height="32" rx="2" fill="#DCEBE3" stroke="#14573E" stroke-width="1.6"/>
+<path d="M30 244H82V258L73 268H30Z" fill="#14573E"/>
+<text x="42" y="261" font-size="12" font-weight="700" fill="#fff">alt</text>
+<rect x="96" y="248" width="260" height="26" rx="13" fill="#FFF8E8" stroke="#C98A1B" stroke-width="1.6"/>
+<text x="226.0" y="265" font-size="11.5" font-weight="700" fill="#9A5B0B" text-anchor="middle" letter-spacing=".4">[ JALUR ONLINE · MIDTRANS ]</text>
+<rect x="44" y="624" width="220" height="26" rx="13" fill="#F0F7F3" stroke="#14573E" stroke-width="1.6"/>
+<text x="154.0" y="641" font-size="11.5" font-weight="700" fill="#14573E" text-anchor="middle" letter-spacing=".4">[ JALUR MANUAL ]</text>
+<path d="M30 912H82V926L73 936H30Z" fill="#14573E"/>
+<text x="42" y="929" font-size="12" font-weight="700" fill="#fff">ref</text>
+<rect x="96" y="916" width="330" height="26" rx="13" fill="#fff" stroke="#14573E" stroke-width="1.6"/>
+<text x="261.0" y="933" font-size="11.5" font-weight="700" fill="#14573E" text-anchor="middle" letter-spacing=".4">SETELAH STATUS LUNAS · KEDUA JALUR</text>
+<rect x="50" y="84" width="160" height="46" rx="10" fill="#F0F7F3" stroke="#14573E" stroke-width="1.8"/>
+<text x="130" y="104" font-size="13.5" font-weight="700" fill="#14573E" text-anchor="middle">Wali Murid</text>
+<text x="130" y="120" font-size="10.5" fill="#5B6B63" text-anchor="middle">Portal Wali</text>
+<rect x="50" y="1064" width="160" height="46" rx="10" fill="#F0F7F3" stroke="#14573E" stroke-width="1.8"/>
+<text x="130" y="1084" font-size="13.5" font-weight="700" fill="#14573E" text-anchor="middle">Wali Murid</text>
+<text x="130" y="1100" font-size="10.5" fill="#5B6B63" text-anchor="middle">Portal Wali</text>
+<rect x="320" y="84" width="160" height="46" rx="10" fill="#FFF8E8" stroke="#C98A1B" stroke-width="1.8"/>
+<text x="400" y="104" font-size="13.5" font-weight="700" fill="#9A5B0B" text-anchor="middle">Midtrans</text>
+<text x="400" y="120" font-size="10.5" fill="#9A5B0B" text-anchor="middle">Payment Gateway</text>
+<rect x="320" y="1064" width="160" height="46" rx="10" fill="#FFF8E8" stroke="#C98A1B" stroke-width="1.8"/>
+<text x="400" y="1084" font-size="13.5" font-weight="700" fill="#9A5B0B" text-anchor="middle">Midtrans</text>
+<text x="400" y="1100" font-size="10.5" fill="#9A5B0B" text-anchor="middle">Payment Gateway</text>
+<rect x="620" y="84" width="160" height="46" rx="10" fill="#14573E" stroke="#14573E" stroke-width="1.8"/>
+<text x="700" y="104" font-size="13.5" font-weight="700" fill="#fff" text-anchor="middle">Web App</text>
+<text x="700" y="120" font-size="10.5" fill="#CFE5DA" text-anchor="middle">TanStack Start</text>
+<rect x="620" y="1064" width="160" height="46" rx="10" fill="#14573E" stroke="#14573E" stroke-width="1.8"/>
+<text x="700" y="1084" font-size="13.5" font-weight="700" fill="#fff" text-anchor="middle">Web App</text>
+<text x="700" y="1100" font-size="10.5" fill="#CFE5DA" text-anchor="middle">TanStack Start</text>
+<rect x="900" y="84" width="160" height="46" rx="10" fill="#F0F7F3" stroke="#14573E" stroke-width="1.8"/>
+<text x="980" y="104" font-size="13.5" font-weight="700" fill="#14573E" text-anchor="middle">Cloudflare D1</text>
+<text x="980" y="120" font-size="10.5" fill="#5B6B63" text-anchor="middle">Database</text>
+<rect x="900" y="1064" width="160" height="46" rx="10" fill="#F0F7F3" stroke="#14573E" stroke-width="1.8"/>
+<text x="980" y="1084" font-size="13.5" font-weight="700" fill="#14573E" text-anchor="middle">Cloudflare D1</text>
+<text x="980" y="1100" font-size="10.5" fill="#5B6B63" text-anchor="middle">Database</text>
+<rect x="1100" y="84" width="160" height="46" rx="10" fill="#F0F7F3" stroke="#14573E" stroke-width="1.8"/>
+<text x="1180" y="104" font-size="13.5" font-weight="700" fill="#14573E" text-anchor="middle">Kasir / Admin</text>
+<text x="1180" y="120" font-size="10.5" fill="#5B6B63" text-anchor="middle">Verifikator</text>
+<rect x="1100" y="1064" width="160" height="46" rx="10" fill="#F0F7F3" stroke="#14573E" stroke-width="1.8"/>
+<text x="1180" y="1084" font-size="13.5" font-weight="700" fill="#14573E" text-anchor="middle">Kasir / Admin</text>
+<text x="1180" y="1100" font-size="10.5" fill="#5B6B63" text-anchor="middle">Verifikator</text>
+<line x1="136.0" y1="190" x2="694.0" y2="190" stroke="#14573E" stroke-width="2" marker-end="url(#mg)"/>
+<circle cx="156.0" cy="190" r="10.5" fill="#14573E"/>
+<text x="156.0" y="194" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<rect x="455.5" y="164" width="189.0" height="19" rx="4" fill="#fff"/>
+<text x="550" y="178" font-size="12.5" font-weight="700" fill="#0F3D2B" text-anchor="middle">Pilih Tagihan SPP / Event</text>
+<rect x="451.2" y="198" width="197.6" height="17" rx="4" fill="#fff"/>
+<text x="550" y="210" font-size="10.5" fill="#5B6B63" text-anchor="middle">+ infaq opsional (nominal bebas)</text>
+<line x1="694.0" y1="312" x2="406.0" y2="312" stroke="#C98A1B" stroke-width="2" marker-end="url(#ma)"/>
+<circle cx="674.0" cy="312" r="10.5" fill="#C98A1B"/>
+<text x="674.0" y="316" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<rect x="470.0" y="286" width="140.0" height="19" rx="4" fill="#FFF8E8"/>
+<text x="540.0" y="300" font-size="12.5" font-weight="700" fill="#9A5B0B" text-anchor="middle">Request Snap Token</text>
+<rect x="484.7" y="320" width="110.6" height="17" rx="4" fill="#FFF8E8"/>
+<text x="540.0" y="332" font-size="10.5" fill="#5B6B63" text-anchor="middle">Order ID, Nominal</text>
+<line x1="406.0" y1="372" x2="694.0" y2="372" stroke="#C98A1B" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#ma)"/>
+<circle cx="426.0" cy="372" r="10.5" fill="#C98A1B"/>
+<text x="426.0" y="376" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<rect x="444.5" y="346" width="231.0" height="19" rx="4" fill="#FFF8E8"/>
+<text x="560.0" y="360" font-size="12.5" font-weight="700" fill="#9A5B0B" text-anchor="middle">Return Snap Token / Payment URL</text>
+<rect x="496.0" y="380" width="128.0" height="17" rx="4" fill="#FFF8E8"/>
+<text x="560.0" y="392" font-size="10.5" fill="#5B6B63" text-anchor="middle">Instruksi pembayaran</text>
+<line x1="136.0" y1="432" x2="394.0" y2="432" stroke="#C98A1B" stroke-width="2" marker-end="url(#ma)"/>
+<circle cx="156.0" cy="432" r="10.5" fill="#C98A1B"/>
+<text x="156.0" y="436" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+<rect x="212.0" y="406" width="126.0" height="19" rx="4" fill="#FFF8E8"/>
+<text x="275.0" y="420" font-size="12.5" font-weight="700" fill="#9A5B0B" text-anchor="middle">Wali Murid Bayar</text>
+<rect x="173.3" y="440" width="203.4" height="17" rx="4" fill="#FFF8E8"/>
+<text x="275.0" y="452" font-size="10.5" fill="#5B6B63" text-anchor="middle">QRIS · Virtual Account · E-Wallet</text>
+<line x1="406.0" y1="492" x2="694.0" y2="492" stroke="#C98A1B" stroke-width="2" marker-end="url(#ma)"/>
+<circle cx="426.0" cy="492" r="10.5" fill="#C98A1B"/>
+<text x="426.0" y="496" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<rect x="483.0" y="466" width="154.0" height="19" rx="4" fill="#FFF8E8"/>
+<text x="560.0" y="480" font-size="12.5" font-weight="700" fill="#9A5B0B" text-anchor="middle">Webhook Notification</text>
+<rect x="464.1" y="500" width="191.79999999999998" height="17" rx="4" fill="#FFF8E8"/>
+<text x="560.0" y="512" font-size="10.5" fill="#5B6B63" text-anchor="middle">Settlement + validasi signature</text>
+<line x1="706.0" y1="552" x2="974.0" y2="552" stroke="#14573E" stroke-width="2" marker-end="url(#mg)"/>
+<circle cx="726.0" cy="552" r="10.5" fill="#14573E"/>
+<text x="726.0" y="556" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<rect x="762.5" y="526" width="175.0" height="19" rx="4" fill="#FFF8E8"/>
+<text x="850.0" y="540" font-size="12.5" font-weight="700" fill="#0F3D2B" text-anchor="middle">Validasi &amp; Update Lunas</text>
+<rect x="762.8" y="560" width="174.4" height="17" rx="4" fill="#FFF8E8"/>
+<text x="850.0" y="572" font-size="10.5" fill="#5B6B63" text-anchor="middle">Simpan transaksi + audit log</text>
+<line x1="136.0" y1="672" x2="694.0" y2="672" stroke="#14573E" stroke-width="2" marker-end="url(#mg)"/>
+<circle cx="156.0" cy="672" r="10.5" fill="#14573E"/>
+<text x="156.0" y="676" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">7</text>
+<rect x="441.5" y="646" width="217.0" height="19" rx="4" fill="#F0F7F3"/>
+<text x="550" y="660" font-size="12.5" font-weight="700" fill="#0F3D2B" text-anchor="middle">Upload Bukti Transfer / Tunai</text>
+<rect x="454.1" y="680" width="191.79999999999998" height="17" rx="4" fill="#F0F7F3"/>
+<text x="550" y="692" font-size="10.5" fill="#5B6B63" text-anchor="middle">Bukti transfer / kuitansi tunai</text>
+<line x1="706.0" y1="732" x2="974.0" y2="732" stroke="#14573E" stroke-width="2" marker-end="url(#mg)"/>
+<circle cx="726.0" cy="732" r="10.5" fill="#14573E"/>
+<text x="726.0" y="736" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">8</text>
+<rect x="801.0" y="706" width="98.0" height="19" rx="4" fill="#F0F7F3"/>
+<text x="850.0" y="720" font-size="12.5" font-weight="700" fill="#0F3D2B" text-anchor="middle">Simpan Bukti</text>
+<rect x="800.5" y="740" width="99.0" height="17" rx="4" fill="#F0F7F3"/>
+<text x="850.0" y="752" font-size="10.5" fill="#5B6B63" text-anchor="middle">Status: Pending</text>
+<line x1="1174.0" y1="792" x2="706.0" y2="792" stroke="#14573E" stroke-width="2" marker-end="url(#mg)"/>
+<circle cx="1154.0" cy="792" r="10.5" fill="#14573E"/>
+<text x="1154.0" y="796" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">9</text>
+<rect x="745.5" y="766" width="189.0" height="19" rx="4" fill="#F0F7F3"/>
+<text x="840" y="780" font-size="12.5" font-weight="700" fill="#0F3D2B" text-anchor="middle">Kasir Tinjau &amp; Konfirmasi</text>
+<rect x="799.2" y="800" width="81.6" height="17" rx="4" fill="#F0F7F3"/>
+<text x="840" y="812" font-size="10.5" fill="#5B6B63" text-anchor="middle">Klik Approve</text>
+<line x1="706.0" y1="852" x2="974.0" y2="852" stroke="#14573E" stroke-width="2" marker-end="url(#mg)"/>
+<circle cx="726.0" cy="852" r="10.5" fill="#14573E"/>
+<text x="726.0" y="856" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">10</text>
+<rect x="769.5" y="826" width="161.0" height="19" rx="4" fill="#F0F7F3"/>
+<text x="850.0" y="840" font-size="12.5" font-weight="700" fill="#0F3D2B" text-anchor="middle">Update Lunas (Atomik)</text>
+<rect x="812.1" y="860" width="75.8" height="17" rx="4" fill="#F0F7F3"/>
+<text x="850.0" y="872" font-size="10.5" fill="#5B6B63" text-anchor="middle">+ audit log</text>
+<line x1="974.0" y1="950" x2="706.0" y2="950" stroke="#14573E" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#mg)"/>
+<circle cx="954.0" cy="950" r="10.5" fill="#14573E"/>
+<text x="954.0" y="954" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">11</text>
+<rect x="749.5" y="924" width="161.0" height="19" rx="4" fill="#E6F1EB"/>
+<text x="830.0" y="938" font-size="12.5" font-weight="700" fill="#0F3D2B" text-anchor="middle">Nomor Kuitansi &amp; HMAC</text>
+<rect x="766.0" y="958" width="128.0" height="17" rx="4" fill="#E6F1EB"/>
+<text x="830.0" y="970" font-size="10.5" fill="#5B6B63" text-anchor="middle">Return dari database</text>
+<line x1="694.0" y1="1010" x2="136.0" y2="1010" stroke="#14573E" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#mg)"/>
+<circle cx="674.0" cy="1010" r="10.5" fill="#14573E"/>
+<text x="674.0" y="1014" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">12</text>
+<rect x="338.0" y="984" width="154.0" height="19" rx="4" fill="#E6F1EB"/>
+<text x="415" y="998" font-size="12.5" font-weight="700" fill="#0F3D2B" text-anchor="middle">Tampilkan E-Kuitansi</text>
+<rect x="362.6" y="1018" width="104.8" height="17" rx="4" fill="#E6F1EB"/>
+<text x="415" y="1030" font-size="10.5" fill="#5B6B63" text-anchor="middle">/kuitansi/$nomor</text>
+<line x1="44" y1="1142" x2="90" y2="1142" stroke="#14573E" stroke-width="2" marker-end="url(#mg)"/><text x="100" y="1146" font-size="11.5" fill="#5B6B63">Request / pesan</text>
+<line x1="230" y1="1142" x2="276" y2="1142" stroke="#14573E" stroke-width="2" stroke-dasharray="7,5" marker-end="url(#mg)"/><text x="286" y="1146" font-size="11.5" fill="#5B6B63">Return / respons</text>
+<line x1="430" y1="1142" x2="476" y2="1142" stroke="#C98A1B" stroke-width="2" marker-end="url(#ma)"/><text x="486" y="1146" font-size="11.5" fill="#5B6B63">Interaksi Midtrans</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTphNzAzNWMzNC05NzhjLTRkZmItYTczYy04ZWQ4MmE4ZWZjYjEAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaAHxuBh+Kizk8ZDfewLAIuQAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpmODVkNzBjNS05MmJkLTRiZDgtOTZjMS01MzFmZTFhZWVmY2NscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNok1v/zVm37AlEKA+E9logWAAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggU/fPHKKUOfZrKHaKwesp5+vfZX0S49hOxh5fqIlUnrWkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaO6XOQSOczRzOMcevYEnvZkAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIEUuqh4I3DY6tsI8fXSO/ztTB+tIwmIbujBEEAYYYZtXZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GT8XZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmE3MDM1YzM0LTk3OGMtNGRmYi1hNzNjLThlZDgyYThlZmNiMS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmNhYjZhNjU0LTM0MDUtNDYzZi1hYjY0LTA1ZTcyMzI0MTc4ZXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBT988copQ59msodorB6ynn699lfRLj2E7GHl+oiVSetaJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggZrJm7URX1DN3Eq/ykJEAWdB7I6gxcgcnf3OHpjiVMluiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggCcBMZyvHmbegYn+OGbFQrJQL/NEF4T4ahI5PrVDSHW50Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQGYmEjwb3rWF4kab6Cs71/Qm0V2N0fNH7JXoDvnD3hYjmCM4md5Y/qBfMZhT6110xWtv21cEcYaiN2am22VaVnk=</c2pa:manifest></metadata></svg>

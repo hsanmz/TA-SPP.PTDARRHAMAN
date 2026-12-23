@@ -1,0 +1,17 @@
+flowchart TD
+    A([Mulai]) --> B[Admin Mengelola Data Santri, Tarif SPP, & Tagihan Non-SPP/Event]
+    B --> C[Wali Murid Login ke Portal & Cek Tagihan]
+    C --> D{Pilih Metode Pembayaran}
+    D -->|Online - Midtrans Target| E[Sistem Membuat Transaksi Snap Midtrans]
+    E --> F[Wali Murid Bayar via QRIS / VA / E-Wallet]
+    F --> G[Midtrans Kirim Webhook Callback]
+    G --> H{Validasi Signature & Status Settlement?}
+    H -->|Ya| K[Update Status Lunas & Catat Audit Log]
+    H -->|Tidak / Expired| I[Status Pending / Gagal]
+    D -->|Manual / Tunai / Transfer| J[Upload Bukti Transfer / Bayar Tunai ke Kasir]
+    J --> L{Kasir Verifikasi Pembayaran?}
+    L -->|Approve| K
+    L -->|Reject + Alasan| M[Notifikasi Tolak ke Wali Murid]
+    K --> N[Terbitkan E-Kuitansi Digital + QR HMAC]
+    N --> O[Update Rekap Kas & Laporan Keuangan Excel/PDF]
+    O --> P([Selesai])

@@ -73,7 +73,7 @@ export function DashboardHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs",
+        "sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-xs pt-[env(safe-area-inset-top)]",
         className,
       )}
     >

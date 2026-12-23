@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" font-family="Segoe UI, Arial, sans-serif">
+  <!-- Canvas -->
+  <rect width="1200" height="700" rx="16" fill="#F7F5F0"/>
+
+  <!-- Browser Bar -->
+  <rect x="0" y="0" width="1200" height="40" rx="16" fill="#111827"/>
+  <rect x="0" y="18" width="1200" height="22" fill="#111827"/>
+  <circle cx="28" cy="20" r="6" fill="#EF4444"/>
+  <circle cx="48" cy="20" r="6" fill="#F59E0B"/>
+  <circle cx="68" cy="20" r="6" fill="#10B981"/>
+  <rect x="380" y="8" width="440" height="24" rx="6" fill="#1F2937"/>
+  <text x="600" y="24" fill="#D1D5DB" font-size="12" text-anchor="middle">pay.ptd.arrahmanic.org/beranda</text>
+
+  <!-- Sidebar -->
+  <rect x="0" y="40" width="230" height="660" fill="#032617"/>
+  <rect x="20" y="60" width="38" height="38" rx="10" fill="#054228" stroke="#D4AF37" stroke-width="1.2"/>
+  <text x="39" y="85" fill="#D4AF37" font-size="16" font-weight="700" text-anchor="middle">ار</text>
+  <text x="70" y="77" fill="#FFFFFF" font-size="14" font-weight="700">PTDARRAHMAN</text>
+  <text x="70" y="93" fill="#A7F3D0" font-size="11">PayPTD • PTDARRAHMAN</text>
+
+  <!-- Menu Items -->
+  <rect x="14" y="122" width="202" height="40" rx="10" fill="#054228"/>
+  <text x="34" y="147" fill="#FFFFFF" font-size="13" font-weight="700">Dashboard</text>
+  <g fill="#D1FAE5" font-size="13">
+    <text x="34" y="188">Data Santri</text>
+    <text x="34" y="224">Data Wali Murid</text>
+    <text x="34" y="260">Manajemen Tagihan</text>
+    <text x="34" y="296">Verifikasi Pembayaran</text>
+    <text x="34" y="332">Event &amp; Patungan</text>
+    <text x="34" y="368">Pengeluaran &amp; Infaq</text>
+    <text x="34" y="404">Laporan Keuangan</text>
+    <text x="34" y="440">Pengaturan &amp; Profil</text>
+  </g>
+
+  <!-- Topbar -->
+  <rect x="230" y="40" width="970" height="58" fill="#FFFFFF" stroke="#E5E0D5" stroke-width="1"/>
+  <rect x="255" y="53" width="340" height="32" rx="8" fill="#F3F4F6"/>
+  <text x="272" y="73" fill="#9CA3AF" font-size="12">Cari santri, tagihan, atau kuitansi... (Ctrl+K)</text>
+  <rect x="1025" y="53" width="150" height="32" rx="16" fill="#ECFDF5"/>
+  <text x="1100" y="73" fill="#054228" font-size="12" font-weight="700" text-anchor="middle">Admin Kasir • Aktif</text>
+
+  <!-- PageHeaderCard -->
+  <rect x="255" y="116" width="920" height="92" rx="14" fill="#054228"/>
+  <text x="280" y="150" fill="#FFFFFF" font-size="20" font-weight="700">Ringkasan Keuangan Pesantren</text>
+  <text x="280" y="174" fill="#D1FAE5" font-size="12.5">Tahun Ajaran 2025/2026 — Semester Genap • Status Kas: Sehat &amp; Terpantau</text>
+  <rect x="945" y="138" width="205" height="44" rx="10" fill="#032617" stroke="#D4AF37" stroke-width="1.2"/>
+  <text x="1047" y="157" fill="#D4AF37" font-size="11" font-weight="700" text-anchor="middle">SANTRI TERDAFTAR</text>
+  <text x="1047" y="174" fill="#FFFFFF" font-size="14" font-weight="700" text-anchor="middle">248 Santri Aktif</text>
+
+  <!-- 4 StatCards -->
+  <g>
+    <rect x="255" y="226" width="218" height="96" rx="12" fill="#FFFFFF" stroke="#E5E0D5"/>
+    <text x="273" y="252" fill="#6B7280" font-size="12" font-weight="600">Total Penerimaan Bulan Ini</text>
+    <text x="273" y="284" fill="#054228" font-size="20" font-weight="700">Rp 84.500.000</text>
+    <text x="273" y="305" fill="#10B981" font-size="11" font-weight="600">+12,4% dari bulan lalu</text>
+
+    <rect x="489" y="226" width="218" height="96" rx="12" fill="#FFFFFF" stroke="#E5E0D5"/>
+    <text x="507" y="252" fill="#6B7280" font-size="12" font-weight="600">Menunggu Verifikasi</text>
+    <text x="507" y="284" fill="#B45309" font-size="20" font-weight="700">7 Transaksi</text>
+    <text x="507" y="305" fill="#D97706" font-size="11" font-weight="600">Perlu cek bukti transfer</text>
+
+    <rect x="723" y="226" width="218" height="96" rx="12" fill="#FFFFFF" stroke="#E5E0D5"/>
+    <text x="741" y="252" fill="#6B7280" font-size="12" font-weight="600">Tunggakan SPP Aktif</text>
+    <text x="741" y="284" fill="#DC2626" font-size="20" font-weight="700">Rp 12.250.000</text>
+    <text x="741" y="305" fill="#6B7280" font-size="11">19 santri belum lunas</text>
+
+    <rect x="957" y="226" width="218" height="96" rx="12" fill="#FFFFFF" stroke="#E5E0D5"/>
+    <text x="975" y="252" fill="#6B7280" font-size="12" font-weight="600">Saldo Kas Bersih</text>
+    <text x="975" y="284" fill="#111827" font-size="20" font-weight="700">Rp 68.900.000</text>
+    <text x="975" y="305" fill="#054228" font-size="11" font-weight="600">Sesuai audit trail</text>
+  </g>
+
+  <!-- Bento Grid 2:1 -->
+  <!-- Left: GrowthChartCard -->
+  <rect x="255" y="340" width="595" height="330" rx="14" fill="#FFFFFF" stroke="#E5E0D5"/>
+  <text x="278" y="372" fill="#111827" font-size="15" font-weight="700">Grafik Pertumbuhan Penerimaan SPP &amp; Non-SPP</text>
+  <text x="278" y="392" fill="#6B7280" font-size="12">Perbandingan 6 Bulan Terakhir (Nominal Juta Rupiah)</text>
+  <!-- Bar Chart Simulation -->
+  <g fill="#054228">
+    <rect x="305" y="520" width="48" height="105" rx="6" fill-opacity="0.7"/>
+    <rect x="395" y="495" width="48" height="130" rx="6" fill-opacity="0.8"/>
+    <rect x="485" y="510" width="48" height="115" rx="6" fill-opacity="0.75"/>
+    <rect x="575" y="470" width="48" height="155" rx="6" fill-opacity="0.88"/>
+    <rect x="665" y="455" width="48" height="170" rx="6" fill-opacity="0.92"/>
+    <rect x="755" y="435" width="48" height="190" rx="6"/>
+  </g>
+  <g fill="#6B7280" font-size="11" text-anchor="middle">
+    <text x="329" y="645">Jul</text><text x="419" y="645">Agu</text><text x="509" y="645">Sep</text>
+    <text x="599" y="645">Okt</text><text x="689" y="645">Nov</text><text x="779" y="645">Des</text>
+  </g>
+
+  <!-- Right: AttentionCard -->
+  <rect x="868" y="340" width="307" height="330" rx="14" fill="#FFFFFF" stroke="#E5E0D5"/>
+  <text x="890" y="372" fill="#111827" font-size="15" font-weight="700">Perlu Perhatian Kasir</text>
+  <rect x="890" y="394" width="263" height="68" rx="10" fill="#FFFBEB" stroke="#FDE68A"/>
+  <text x="904" y="418" fill="#92400E" font-size="12.5" font-weight="700">Ahmad Fauzan — SPP 3 Bln</text>
+  <text x="904" y="438" fill="#78350F" font-size="11.5">Rp 1.050.000 • Bukti Transfer Baru</text>
+
+  <rect x="890" y="474" width="263" height="68" rx="10" fill="#FFFBEB" stroke="#FDE68A"/>
+  <text x="904" y="498" fill="#92400E" font-size="12.5" font-weight="700">Siti Aisyah — Cicilan Event</text>
+  <text x="904" y="518" fill="#78350F" font-size="11.5">Rp 500.000 • Menunggu Approve</text>
+
+  <rect x="890" y="554" width="263" height="68" rx="10" fill="#ECFDF5" stroke="#A7F3D0"/>
+  <text x="904" y="578" fill="#054228" font-size="12.5" font-weight="700">Target Integrasi Midtrans</text>
+  <text x="904" y="598" fill="#065F46" font-size="11.5">Otomatisasi QRIS &amp; VA via Webhook</text>
+</svg>

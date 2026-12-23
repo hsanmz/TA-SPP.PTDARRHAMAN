@@ -63,7 +63,7 @@ export function PayptdLanding() {
   return (
     <div className="min-h-dvh bg-[var(--color-ivory)] text-[var(--color-obsidian)] selection:bg-[var(--color-emerald-light)] selection:text-[var(--color-emerald-dark)]">
       {/* Minimal Header: bare favicon, clean horizontal links, NO hamburger, NO header CTA */}
-      <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--color-ivory)]/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--color-ivory)]/95 backdrop-blur-sm pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-3.5">
           <a href="#top" className="flex items-center gap-2 shrink-0">
             <img

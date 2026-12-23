@@ -18,6 +18,14 @@ const config: CapacitorConfig = {
     backgroundColor: "#F7F5F0",
     allowMixedContent: false,
   },
+  plugins: {
+    SystemBars: {
+      // Insets are handled natively in MainActivity.java so every route (Admin,
+      // Superadmin, Parent) stays clear of the status/navigation bars across all WebViews.
+      insetsHandling: "disable",
+      style: "LIGHT",
+    },
+  },
 };
 
 export default config;

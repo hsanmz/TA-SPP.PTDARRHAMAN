@@ -100,6 +100,7 @@ bun run deploy
 
 - Prasyarat lokal: **Node.js ≥ 24 LTS**, **Bun**, **JDK 21**, dan **Android SDK API 37**.
 - Jalankan `bun run cap:sync` setelah mengubah [`capacitor.config.ts`](capacitor.config.ts).
+- Penanganan *edge-to-edge* status bar/navigation bar Android dilakukan secara native di [`android/app/src/main/java/id/sch/ptdarrahman/payptd/MainActivity.java`](android/app/src/main/java/id/sch/ptdarrahman/payptd/MainActivity.java) (padding `systemBars | displayCutout | ime` pada `android.R.id.content`, ikon bar gelap/terbaca di tema terang, dan inset di-nol-kan ke WebView agar tidak *double padding* dengan `env(safe-area-inset-*)`), dipadukan dengan `plugins.SystemBars` (`insetsHandling: "disable"`, `style: "LIGHT"`) di [`capacitor.config.ts`](capacitor.config.ts).
 - Build otomatis tersedia melalui workflow GitHub Actions [`../.github/workflows/android-apk.yml`](../.github/workflows/android-apk.yml).
 - Letakkan hasil build di `public/downloads/payptd-arrahman.apk` bila ingin disajikan langsung melalui landing page mobile web (`/`).
 - Ilustrasi panduan instalasi APK Android (termasuk dialog izin sumber tidak dikenal di Chrome/Android) disimpan di `public/images/install/step-1-download.jpg` hingga `step-4-install.jpg` dan ditampilkan di seksi `#instalasi` pada landing page mobile (`/`).

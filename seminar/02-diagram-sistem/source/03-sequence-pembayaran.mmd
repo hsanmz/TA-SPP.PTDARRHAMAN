@@ -1,0 +1,25 @@
+sequenceDiagram
+    autonumber
+    actor WM as Wali Murid
+    participant UI as Web App (TanStack Start)
+    participant DB as Cloudflare D1 (SQLite)
+    participant MT as Midtrans API (Target)
+    actor K as Kasir / Admin
+
+    WM->>UI: Pilih Tagihan SPP (Rentang Bulan) / Event
+    alt Jalur Online (Target Midtrans)
+        UI->>MT: Request Snap Token (Order ID, Nominal)
+        MT-->>UI: Snap Token / Redirect URL
+        UI-->>WM: Tampilkan Pilihan QRIS / VA / E-Wallet
+        WM->>MT: Lakukan Pembayaran
+        MT->>UI: Webhook Notification (Settlement + Signature)
+        UI->>DB: Validasi Signature & Update Lunas (Atomik) + Audit Log
+    else Jalur Manual / Dev Saat Ini (Upload Bukti / Tunai)
+        WM->>UI: Upload Bukti Transfer (DB_STORAGE)
+        UI->>DB: Simpan Pembayaran Status Pending
+        K->>UI: Tinjau Bukti Transfer di /pembayaran
+        K->>UI: Klik Konfirmasi (Approve)
+        UI->>DB: Update Status Lunas (Atomik) + Audit Log
+    end
+    DB-->>UI: Nomor Kuitansi & HMAC Signature
+    UI-->>WM: Tampilkan E-Kuitansi Digital (/kuitansi/$nomor)

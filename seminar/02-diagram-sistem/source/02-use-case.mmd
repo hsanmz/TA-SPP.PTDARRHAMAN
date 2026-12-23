@@ -1,0 +1,36 @@
+flowchart LR
+    SA((Superadmin))
+    ADM((Admin / Kasir))
+    WM((Wali Murid))
+    MT((Midtrans Gateway))
+
+    subgraph Sistem_SPP [PayPTD — PTDARRAHMAN]
+        UC1([Login & Manajemen Profil])
+        UC2([Kelola User, Role, Tahun Ajaran & Tarif SPP])
+        UC3([Kelola Data Santri & Wali Murid])
+        UC4([Kelola Tagihan SPP, Non-SPP & Event])
+        UC5([Catat Pembayaran Tunai & Verifikasi Bukti Transfer])
+        UC6([Kelola Pengeluaran & Kas Infaq])
+        UC7([Cetak Laporan Keuangan Excel/PDF & Audit Log])
+        UC8([Monitoring Tagihan & Riwayat Transaksi])
+        UC9([Pembayaran Online via Midtrans / Upload Bukti])
+        UC10([Unduh & Bagikan E-Kuitansi Digital])
+    end
+
+    SA --> UC1
+    SA --> UC2
+    SA --> UC7
+
+    ADM --> UC1
+    ADM --> UC3
+    ADM --> UC4
+    ADM --> UC5
+    ADM --> UC6
+    ADM --> UC7
+
+    WM --> UC1
+    WM --> UC8
+    WM --> UC9
+    WM --> UC10
+
+    UC9 -.-> MT

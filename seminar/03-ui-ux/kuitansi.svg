@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 720" width="760" height="720">
+  <defs>
+    
+    <filter id="wireframe-sketch" x="-2%" y="-2%" width="104%" height="104%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.2" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+
+    <style>
+      .bg-canvas { fill: #f7f7f5; }
+      .bg-white { fill: #ffffff; }
+      .bg-muted { fill: #f2f2f0; }
+      .bg-dark { fill: #1e1e1e; }
+
+      .border-card { fill: #ffffff; stroke: #222222; stroke-width: 1.6; }
+      .border-box { fill: #f9f9f8; stroke: #222222; stroke-width: 1.3; }
+      .border-pill { fill: #ffffff; stroke: #222222; stroke-width: 1.3; }
+      .line-sketch { stroke: #222222; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .line-thin { stroke: #444444; stroke-width: 1.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .line-muted { stroke: #cccccc; stroke-width: 1.1; fill: none; stroke-linecap: round; }
+      .line-white { stroke: #ffffff; stroke-width: 1.3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+      .font-main { font-family: 'Comic Sans MS', 'Chalkboard SE', cursive, sans-serif; fill: #1a1a1a; }
+      .font-muted { font-family: 'Comic Sans MS', 'Chalkboard SE', cursive, sans-serif; fill: #666666; }
+      .font-white { font-family: 'Comic Sans MS', 'Chalkboard SE', cursive, sans-serif; fill: #ffffff; }
+    </style>
+  </defs>
+
+  
+  <rect width="760" height="720" class="bg-canvas" />
+
+  <g filter="url(#wireframe-sketch)">
+    
+    <g transform="translate(24, 20)">
+      
+      <line x1="6" y1="18" x2="18" y2="18" class="line-sketch" />
+      <polyline points="11,13 6,18 11,23" class="line-sketch" />
+      <text x="26" y="22" class="font-muted" font-size="13" font-weight="bold">Kembali</text>
+
+      
+      <g transform="translate(418, 2)">
+        <rect width="94" height="32" rx="16" class="border-pill" />
+        <rect x="13" y="10" width="11" height="10" rx="1.5" class="line-thin" />
+        <line x1="15" y1="15" x2="22" y2="15" class="line-thin" />
+        <text x="30" y="21" class="font-main" font-size="11.5" font-weight="bold">Cetak Slip</text>
+      </g>
+
+      
+      <g transform="translate(520, 2)">
+        <rect width="98" height="32" rx="16" class="border-pill" />
+        <circle cx="19" cy="16" r="6" class="line-thin" />
+        <polyline points="14,21 15,18" class="line-thin" />
+        <text x="31" y="21" class="font-main" font-size="11.5" font-weight="bold">WhatsApp</text>
+      </g>
+
+      
+      <g transform="translate(626, 2)">
+        <rect width="86" height="32" rx="16" class="border-pill" />
+        <rect x="13" y="10" width="8" height="10" rx="1.5" class="line-thin" />
+        <rect x="16" y="13" width="8" height="10" rx="1.5" class="bg-white" stroke="#444444" stroke-width="1.2" />
+        <text x="30" y="21" class="font-main" font-size="11.5" font-weight="bold">Salin Link</text>
+      </g>
+    </g>
+
+    
+    <g transform="translate(24, 68)">
+      
+      <rect width="712" height="628" rx="22" class="border-card" />
+
+      
+      <path d="M276 230 L356 200 L436 230 V350 C436 420 398 465 356 490 C314 465 276 420 276 350 Z" fill="none" stroke="#eeeeee" stroke-width="14" />
+
+      
+      <path d="M22 0 H690 A22 22 0 0 1 712 22 V106 H0 V22 A22 22 0 0 1 22 0 Z" class="bg-dark" />
+
+      
+      <path d="M26 24 L33 21 L40 24 V30 C40 35 36 38 33 40 C30 38 26 35 26 30 Z" class="line-white" />
+      <polyline points="30,30 32.2,32.5 36,28.5" class="line-white" />
+
+      <text x="48" y="34" class="font-white" font-size="10.5" font-weight="bold" letter-spacing="0.8">PESANTREN TAHFIDZ QUR'AN DAN DIGITAL AR-RAHMAN</text>
+      <text x="26" y="64" class="font-white" font-size="22" font-weight="bold">SPP Oktober 2026</text>
+      <text x="26" y="86" fill="#cccccc" font-family="&#39;Comic Sans MS&#39;, &#39;Chalkboard SE&#39;, cursive, sans-serif" font-size="11">No: KWT-20261005-C82B73</text>
+
+      
+      <rect x="606" y="28" width="80" height="26" rx="13" fill="#ffffff" />
+      <circle cx="621" cy="41" r="5" class="line-thin" />
+      <polyline points="618.5,41 620.5,43 624,39" class="line-thin" />
+      <text x="654" y="45" text-anchor="middle" class="font-main" font-size="11" font-weight="bold">LUNAS</text>
+      <text x="686" y="70" text-anchor="end" fill="#cccccc" font-family="&#39;Comic Sans MS&#39;, &#39;Chalkboard SE&#39;, cursive, sans-serif" font-size="10.5">PayPTD 2026</text>
+
+      
+      <g transform="translate(26, 130)">
+        <rect width="660" height="122" rx="14" class="border-box" />
+
+        
+        <text x="20" y="28" class="font-muted" font-size="11">Nama Siswa / Santri</text>
+        <text x="20" y="48" class="font-main" font-size="14" font-weight="bold">Ibrahim Al-Khalil</text>
+
+        <text x="20" y="78" class="font-muted" font-size="11">Metode Pembayaran</text>
+        <text x="20" y="98" class="font-main" font-size="13.5" font-weight="bold">OFFLINE / TRANSFER</text>
+
+        
+        <text x="340" y="28" class="font-muted" font-size="11">NIS / Kelas</text>
+        <text x="340" y="48" class="font-main" font-size="13.5" font-weight="bold">NIS 2026009 · SPP Oktober 2026</text>
+
+        <text x="340" y="78" class="font-muted" font-size="11">Waktu Pembayaran</text>
+        <text x="340" y="98" class="font-main" font-size="13.5" font-weight="bold">Senin, 5 Oktober 2026 pukul 09.15 WIB</text>
+      </g>
+
+      
+      <g transform="translate(26, 272)">
+        <rect width="660" height="114" rx="14" class="border-box" />
+        <text x="330" y="30" text-anchor="middle" class="font-muted" font-size="11" font-weight="bold" letter-spacing="0.6">JUMLAH PEMBAYARAN DITERIMA</text>
+        <text x="330" y="68" text-anchor="middle" class="font-main" font-size="28" font-weight="bold">Rp 470.000</text>
+        <text x="330" y="94" text-anchor="middle" class="font-muted" font-size="11" font-style="italic">Status: Terkonfirmasi dan tercatat di pembukuan resmi sekolah.</text>
+      </g>
+
+      
+      <g transform="translate(26, 406)">
+        <rect width="660" height="146" rx="14" class="border-box" />
+
+        
+        <g transform="translate(18, 16)">
+          <rect width="114" height="114" rx="12" class="bg-white" stroke="#222222" stroke-width="1.3" />
+          
+          <rect x="14" y="14" width="24" height="24" rx="2" class="line-sketch" />
+          <rect x="20" y="20" width="12" height="12" fill="#222222" />
+
+          <rect x="76" y="14" width="24" height="24" rx="2" class="line-sketch" />
+          <rect x="82" y="20" width="12" height="12" fill="#222222" />
+
+          <rect x="14" y="76" width="24" height="24" rx="2" class="line-sketch" />
+          <rect x="20" y="82" width="12" height="12" fill="#222222" />
+
+          
+          <line x1="48" y1="18" x2="66" y2="18" class="line-sketch" />
+          <line x1="48" y1="30" x2="60" y2="30" class="line-sketch" />
+          <line x1="18" y1="52" x2="96" y2="52" class="line-sketch" />
+          <line x1="24" y1="64" x2="88" y2="64" class="line-sketch" />
+          <line x1="48" y1="80" x2="96" y2="80" class="line-sketch" />
+          <line x1="48" y1="94" x2="82" y2="94" class="line-sketch" />
+        </g>
+
+        
+        <rect x="148" y="42" width="114" height="20" rx="5" class="bg-muted" stroke="#222222" stroke-width="1" />
+        <text x="205" y="55" text-anchor="middle" class="font-main" font-size="9.5" font-weight="bold">VERIFIKASI RESMI</text>
+        <text x="272" y="56" class="font-main" font-size="11.5" font-weight="bold">KWT-20261005-C82B73</text>
+
+        <text x="148" y="78" class="font-muted" font-size="11.5">Pindai QR ini atau buka tautan verifikasi untuk</text>
+        <text x="148" y="96" class="font-muted" font-size="11.5">memastikan keaslian kuitansi di sistem resmi.</text>
+
+        
+        <g transform="translate(524, 58)">
+          <rect width="116" height="28" rx="14" class="bg-muted" stroke="#222222" stroke-width="1.2" />
+          <circle cx="18" cy="14" r="5" class="line-thin" />
+          <polyline points="15.5,14 17.5,16 21,12" class="line-thin" />
+          <text x="30" y="18" class="font-main" font-size="11.5" font-weight="bold">Status Sah</text>
+        </g>
+      </g>
+
+      
+      <line x1="26" y1="576" x2="686" y2="576" class="line-muted" />
+      <text x="26" y="602" class="font-muted" font-size="10.5">© 2026 Pesantren Tahfidz Qur'an dan Digital Ar-Rahman.</text>
+      <text x="686" y="602" text-anchor="end" class="font-muted" font-size="10.5">Dokumen Digital Sah Tanpa Tanda Tangan Basah</text>
+    </g>
+  </g>
+</svg>

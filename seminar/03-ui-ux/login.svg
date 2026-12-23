@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1366 768" width="1366" height="768">
+  <defs>
+    
+    <filter id="wireframe-sketch" x="-2%" y="-2%" width="104%" height="104%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.3" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+
+    
+    <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.3" fill="#c8c8c4" />
+    </pattern>
+
+    <style>
+      .bg-canvas { fill: #f7f7f5; }
+      .bg-white { fill: #ffffff; }
+      .bg-input { fill: #f2f2f0; }
+      .bg-dark { fill: #1e1e1e; }
+
+      .border-card { fill: #ffffff; stroke: #222222; stroke-width: 1.6; }
+      .border-input { fill: #f2f2f0; stroke: #222222; stroke-width: 1.3; }
+      .line-sketch { stroke: #222222; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .line-thin { stroke: #555555; stroke-width: 1.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .line-muted { stroke: #bbbbbb; stroke-width: 1.1; fill: none; stroke-linecap: round; }
+
+      .font-main { font-family: 'Comic Sans MS', 'Chalkboard SE', cursive, sans-serif; fill: #1a1a1a; }
+      .font-muted { font-family: 'Comic Sans MS', 'Chalkboard SE', cursive, sans-serif; fill: #666666; }
+      .font-white { font-family: 'Comic Sans MS', 'Chalkboard SE', cursive, sans-serif; fill: #ffffff; }
+    </style>
+  </defs>
+
+  
+  <rect width="1366" height="768" class="bg-canvas" />
+  <rect width="1366" height="768" fill="url(#dot-grid)" />
+
+  <g filter="url(#wireframe-sketch)">
+    
+    <g transform="translate(503, 94)">
+      
+      <rect width="360" height="580" rx="22" class="border-card" />
+
+      
+      <path d="M24 0 H336 A22 22 0 0 1 360 22 V10 H0 V22 A22 22 0 0 1 24 0 Z" class="bg-dark" />
+
+      
+      <g transform="translate(180, 78)">
+        <rect x="-32" y="-32" width="64" height="64" rx="12" class="border-input" />
+        <text x="0" y="4" text-anchor="middle" class="font-muted" font-size="11" font-weight="bold">LOGO</text>
+      </g>
+
+      
+      <text x="180" y="164" text-anchor="middle" class="font-main" font-size="24" font-weight="bold">Selamat Datang</text>
+      <text x="180" y="188" text-anchor="middle" class="font-muted" font-size="14" font-weight="bold">payptd</text>
+
+      
+      <g transform="translate(0, 214)">
+        <line x1="32" y1="0" x2="112" y2="0" class="line-muted" />
+        <path d="M126 -8 L133 -11 L140 -8 V-2 C140 3 136 6 133 8 C130 6 126 3 126 -2 Z" class="line-thin" />
+        <polyline points="130,-2 132.2,0.5 136,-3.5" class="line-thin" />
+        <text x="183" y="4" text-anchor="middle" class="font-muted" font-size="10.5" font-weight="bold" letter-spacing="1.2">AKSES TERBATAS</text>
+        <line x1="248" y1="0" x2="328" y2="0" class="line-muted" />
+      </g>
+
+      
+      
+      <g transform="translate(32, 244)">
+        <text x="2" y="14" class="font-main" font-size="13" font-weight="bold">Email / Username</text>
+        <rect x="0" y="24" width="296" height="46" rx="12" class="border-input" />
+        <circle cx="20" cy="44" r="4" class="line-thin" />
+        <path d="M13 55 C14 50, 26 50, 27 55" class="line-thin" />
+        <text x="38" y="52" class="font-muted" font-size="13">Masukkan username</text>
+      </g>
+
+      
+      <g transform="translate(32, 332)">
+        <text x="2" y="14" class="font-main" font-size="13" font-weight="bold">Kata Sandi</text>
+        <rect x="0" y="24" width="296" height="46" rx="12" class="border-input" />
+        <rect x="14" y="45" width="12" height="10" rx="2" class="line-thin" />
+        <path d="M17 45 V41 A3 3 0 0 1 23 41 V45" class="line-thin" />
+        <text x="38" y="52" class="font-muted" font-size="13">Masukkan kata sandi</text>
+        <path d="M262 47 Q271 39 280 47 Q271 55 262 47 Z" class="line-thin" />
+        <circle cx="271" cy="47" r="2.3" class="line-thin" />
+      </g>
+
+      
+      <g transform="translate(32, 424)">
+        <rect width="296" height="48" rx="12" class="bg-dark" />
+        <text x="148" y="30" text-anchor="middle" class="font-white" font-size="15" font-weight="bold">Masuk</text>
+      </g>
+    </g>
+  </g>
+</svg>

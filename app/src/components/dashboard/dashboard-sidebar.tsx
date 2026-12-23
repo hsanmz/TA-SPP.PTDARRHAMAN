@@ -181,7 +181,7 @@ export function DashboardSidebar({
   return (
     <aside
       className={cn(
-        "fixed md:sticky top-0 left-0 z-40 h-dvh bg-white flex flex-col border-r border-slate-200/80 shadow-xs transition-all duration-300 print:hidden",
+        "fixed md:sticky top-0 left-0 z-40 h-dvh bg-white flex flex-col border-r border-slate-200/80 shadow-xs transition-all duration-300 print:hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
         mobileOpen
           ? "translate-x-0 w-64 max-w-[85vw] shadow-2xl"
           : "-translate-x-full md:translate-x-0",

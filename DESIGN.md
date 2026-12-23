@@ -539,6 +539,7 @@ Komponen navigasi dashboard dan layout chrome disinkronkan 100% identik dengan p
 3. **Header Utama Minimalis & Bersih (`DashboardHeader`):**
    - Bar navigasi atas sticky dengan latar belakang kaca putih transparan (`bg-white/70 backdrop-blur-xl border-b border-border h-14`).
    - Wajib menjaga `html` dan `body` menggunakan `overflow-x: clip` (bukan `overflow-x: hidden`) serta `<main>` pada `DashboardShell` menggunakan `overflow-x-clip` tanpa `overflow-y-auto`, agar elemen `position: sticky` (sidebar desktop, header desktop & mobile, landing header, dan panel ringkasan `/bayar`) tetap menempel terhadap viewport saat halaman di-scroll.
+   - Safe area status/navigation bar: `DashboardHeader`, `DashboardSidebar`, `ParentMobileShell`, dan header landing page menerapkan `env(safe-area-inset-top/bottom)` untuk iOS Safari/PWA, sementara APK Android (Capacitor 9) menangani `WindowInsets` (`statusBars | displayCutout | navigationBars | ime`) secara native di `MainActivity.java` dengan `SystemBars.insetsHandling: "disable"` dan `style: "LIGHT"` agar seluruh halaman tidak tertutup status bar dan tidak terjadi *double padding*.
    - Tombol burger menu untuk membuka navigasi di layar mobile (`md:hidden`).
    - Sesuai standar `apps/ppdb` dan `apps/superadmin`, bar atas dijaga tetap bersih tanpa duplikasi judul halaman (`title`), sehingga fokus visual pengguna langsung tertuju pada kartu judul halaman (`PageHeaderCard`) di area konten.
    - Kolom Semantic Search dengan shortcut keyboard `Ctrl+K` untuk pencarian instan seluruh menu dan fitur sistem.

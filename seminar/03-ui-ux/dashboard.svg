@@ -1,0 +1,317 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1366 768" width="1366" height="768">
+  <defs>
+    
+    <filter id="wireframe-sketch" x="-2%" y="-2%" width="104%" height="104%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.3" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+
+    <style>
+      .bg-canvas { fill: #f7f7f5; }
+      .bg-white { fill: #ffffff; }
+      .bg-muted { fill: #efefef; }
+      .bg-active { fill: #e6e8e6; }
+      .bg-dark { fill: #1e1e1e; }
+      
+      .border { stroke: #222222; stroke-width: 1.5; fill: none; }
+      .border-card { fill: #ffffff; stroke: #222222; stroke-width: 1.5; }
+      .border-thin { stroke: #444444; stroke-width: 1.2; fill: none; }
+      .line-sketch { stroke: #222222; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .line-thin { stroke: #444444; stroke-width: 1.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      
+      .font-main { font-family: 'Comic Sans MS', 'Chalkboard SE', cursive, sans-serif; fill: #1a1a1a; }
+      .font-muted { font-family: 'Comic Sans MS', 'Chalkboard SE', cursive, sans-serif; fill: #666666; }
+      .font-white { font-family: 'Comic Sans MS', 'Chalkboard SE', cursive, sans-serif; fill: #ffffff; }
+    </style>
+  </defs>
+
+  
+  <rect width="1366" height="768" class="bg-canvas" />
+
+  <g filter="url(#wireframe-sketch)">
+    
+    <rect x="0" y="0" width="265" height="768" class="bg-white" />
+    <line x1="265" y1="0" x2="265" y2="768" class="border" />
+
+    
+    <g transform="translate(20, 20)">
+      
+      <circle cx="20" cy="22" r="18" class="border" />
+      <path d="M10 24 Q20 14 30 24 Q20 30 10 24 Z" class="line-thin" />
+      <line x1="20" y1="12" x2="20" y2="32" class="line-thin" />
+      
+      <text x="48" y="16" class="font-main" font-size="14" font-weight="bold">PTDARRAHMAN</text>
+      <text x="48" y="33" class="font-muted" font-size="11">SPP Admin · Ganjil</text>
+      <text x="48" y="47" class="font-muted" font-size="11">2026/2027</text>
+    </g>
+
+    
+    <circle cx="265" cy="44" r="12" class="bg-white" stroke="#222222" stroke-width="1.4" />
+    <polyline points="267,40 262,44 267,48" class="line-thin" />
+
+    <line x1="0" y1="84" x2="265" y2="84" class="border-thin" />
+
+    
+    <text x="24" y="114" class="font-muted" font-size="10" font-weight="bold" letter-spacing="1">MENU UTAMA</text>
+
+    
+    <rect x="14" y="128" width="237" height="42" rx="8" class="bg-active" stroke="#222222" stroke-width="1.4" />
+    <rect x="14" y="136" width="4" height="26" rx="2" class="bg-dark" />
+    
+    <rect x="28" y="142" width="6" height="6" class="line-sketch" />
+    <rect x="37" y="142" width="6" height="6" class="line-sketch" />
+    <rect x="28" y="151" width="6" height="6" class="line-sketch" />
+    <rect x="37" y="151" width="6" height="6" class="line-sketch" />
+    <text x="54" y="154" class="font-main" font-size="14" font-weight="bold">Dashboard</text>
+
+    
+    
+    <g transform="translate(28, 192)">
+      <circle cx="6" cy="4" r="3.5" class="line-thin" />
+      <path d="M0 14 C1 10, 11 10, 12 14" class="line-thin" />
+      <circle cx="13" cy="5" r="2.5" class="line-thin" />
+      <text x="26" y="11" class="font-main" font-size="14">Siswa</text>
+    </g>
+
+    
+    <g transform="translate(28, 236)">
+      <rect x="1" y="0" width="12" height="14" rx="2" class="line-thin" />
+      <circle cx="7" cy="5" r="2" class="line-thin" />
+      <path d="M4 11 C5 9, 9 9, 10 11" class="line-thin" />
+      <text x="26" y="11" class="font-main" font-size="14">Orang Tua</text>
+    </g>
+
+    
+    <g transform="translate(28, 280)">
+      <path d="M2 0 H10 L14 4 V15 H2 Z" class="line-thin" />
+      <line x1="5" y1="7" x2="11" y2="7" class="line-thin" />
+      <line x1="5" y1="11" x2="11" y2="11" class="line-thin" />
+      <text x="26" y="11" class="font-main" font-size="14">Tagihan</text>
+    </g>
+
+    
+    <g transform="translate(28, 324)">
+      <rect x="1" y="2" width="14" height="13" rx="2" class="line-thin" />
+      <line x1="1" y1="6" x2="15" y2="6" class="line-thin" />
+      <line x1="5" y1="0" x2="5" y2="3" class="line-thin" />
+      <line x1="11" y1="0" x2="11" y2="3" class="line-thin" />
+      <text x="26" y="12" class="font-main" font-size="14">Event</text>
+    </g>
+
+    
+    <g transform="translate(28, 368)">
+      <rect x="1" y="1" width="14" height="13" rx="2" class="line-thin" />
+      <text x="5" y="11" class="font-main" font-size="10">$</text>
+      <text x="26" y="12" class="font-main" font-size="14">Pembayaran</text>
+    </g>
+
+    
+    <g transform="translate(28, 412)">
+      <polyline points="1,4 6,10 10,6 15,12" class="line-thin" />
+      <polyline points="11,12 15,12 15,8" class="line-thin" />
+      <text x="26" y="12" class="font-main" font-size="14">Pengeluaran</text>
+    </g>
+
+    
+    <g transform="translate(28, 456)">
+      <circle cx="8" cy="8" r="7" class="line-thin" />
+      <polyline points="8,3 8,8 12,10" class="line-thin" />
+      <text x="26" y="12" class="font-main" font-size="14">Laporan</text>
+    </g>
+
+    
+    <g transform="translate(28, 500)">
+      <circle cx="8" cy="8" r="6" class="line-thin" />
+      <circle cx="8" cy="8" r="2.2" class="line-thin" />
+      <text x="26" y="12" class="font-main" font-size="14">Pengaturan</text>
+    </g>
+
+    
+    <rect x="265" y="0" width="1101" height="68" class="bg-white" />
+    <line x1="265" y1="68" x2="1366" y2="68" class="border-thin" />
+
+    
+    <rect x="832" y="14" width="300" height="40" rx="20" class="bg-canvas" stroke="#222222" stroke-width="1.3" />
+    <circle cx="854" cy="33" r="6" class="line-thin" />
+    <line x1="859" y1="38" x2="863" y2="42" class="line-thin" />
+    <text x="872" y="38" class="font-muted" font-size="13">Cari fitur, data, santri...</text>
+    <rect x="1076" y="22" width="44" height="24" rx="6" class="bg-muted" stroke="#444444" stroke-width="1" />
+    <text x="1084" y="38" class="font-muted" font-size="10">Ctrl K</text>
+
+    
+    <rect x="1144" y="10" width="194" height="48" rx="24" class="bg-white" stroke="#222222" stroke-width="1.4" />
+    <circle cx="1168" cy="34" r="16" class="bg-dark" />
+    <text x="1168" y="39" text-anchor="middle" class="font-white" font-size="14" font-weight="bold">A</text>
+    <text x="1194" y="30" class="font-main" font-size="13" font-weight="bold">Administrator</text>
+    <circle cx="1197" cy="43" r="3" class="bg-dark" />
+    <text x="1205" y="46" class="font-muted" font-size="11">Admin</text>
+    <polyline points="1316,32 1320,36 1324,32" class="line-thin" />
+
+    
+    
+    
+    <rect x="300" y="92" width="1032" height="174" rx="14" class="border-card" />
+    
+    <rect x="300" y="116" width="4" height="54" rx="2" class="bg-dark" />
+    
+    <text x="336" y="148" class="font-main" font-size="28" font-weight="bold">Dashboard Admin</text>
+    <text x="336" y="174" class="font-muted" font-size="14">Ringkasan operasional keuangan SPP, santri aktif, dan arus kas pesantren.</text>
+
+    
+    <rect x="1092" y="136" width="18" height="16" rx="2" class="line-thin" />
+    <line x1="1101" y1="136" x2="1101" y2="152" class="line-thin" />
+
+    
+    <rect x="1126" y="124" width="184" height="44" rx="22" class="bg-dark" />
+    <rect x="1144" y="139" width="13" height="13" rx="2" stroke="#ffffff" stroke-width="1.4" fill="none" />
+    <line x1="1144" y1="143" x2="1157" y2="143" stroke="#ffffff" stroke-width="1.4" />
+    <text x="1166" y="151" class="font-white" font-size="14" font-weight="bold">Buat Tagihan SPP</text>
+
+    
+    <line x1="300" y1="196" x2="1332" y2="196" class="border-thin" />
+
+    
+    
+    <rect x="322" y="212" width="38" height="38" rx="10" class="bg-muted" stroke="#222222" stroke-width="1.2" />
+    <rect x="333" y="223" width="16" height="15" rx="2" class="line-thin" />
+    <line x1="333" y1="228" x2="349" y2="228" class="line-thin" />
+    <text x="374" y="226" class="font-muted" font-size="10" font-weight="bold">SEMESTER AKTIF</text>
+    <text x="374" y="245" class="font-main" font-size="14" font-weight="bold">Semester Ganjil 2026/2027</text>
+
+    <line x1="644" y1="196" x2="644" y2="266" class="border-thin" />
+
+    
+    <rect x="666" y="212" width="38" height="38" rx="10" class="bg-muted" stroke="#222222" stroke-width="1.2" />
+    <polyline points="675,232 681,232 684,224 688,238 691,231 696,231" class="line-thin" />
+    <text x="718" y="226" class="font-muted" font-size="10" font-weight="bold">STATUS KAS OPERASIONAL</text>
+    <circle cx="723" cy="241" r="4" class="bg-dark" />
+    <text x="734" y="245" class="font-main" font-size="14" font-weight="bold">Surplus Kas</text>
+
+    <line x1="988" y1="196" x2="988" y2="266" class="border-thin" />
+
+    
+    <rect x="1010" y="212" width="38" height="38" rx="10" class="bg-muted" stroke="#222222" stroke-width="1.2" />
+    <circle cx="1026" cy="228" r="3.5" class="line-thin" />
+    <path d="M1020 238 C1021 234, 1031 234, 1032 238" class="line-thin" />
+    <circle cx="1034" cy="229" r="2.5" class="line-thin" />
+    <text x="1062" y="226" class="font-muted" font-size="10" font-weight="bold">SANTRI TERDAFTAR</text>
+    <text x="1062" y="245" class="font-main" font-size="14" font-weight="bold">20 Santri</text>
+
+    
+    
+    <g transform="translate(300, 290)">
+      <rect width="242" height="176" rx="14" class="border-card" />
+      <path d="M165 0 H228 A14 14 0 0 1 242 14 V82 A65 65 0 0 1 165 0 Z" class="bg-muted" />
+      <rect x="180" y="22" width="40" height="40" rx="10" class="bg-dark" />
+      <circle cx="197" cy="39" r="3.5" stroke="#ffffff" stroke-width="1.4" fill="none" />
+      <path d="M191 49 C192 45, 202 45, 203 49" stroke="#ffffff" stroke-width="1.4" fill="none" />
+      
+      <text x="22" y="40" class="font-muted" font-size="13" font-weight="bold">Santri Aktif</text>
+      <text x="22" y="118" class="font-main" font-size="30" font-weight="bold">20</text>
+    </g>
+
+    
+    <g transform="translate(563, 290)">
+      <rect width="242" height="176" rx="14" class="border-card" />
+      <path d="M165 0 H228 A14 14 0 0 1 242 14 V82 A65 65 0 0 1 165 0 Z" class="bg-muted" />
+      <rect x="180" y="22" width="40" height="40" rx="10" class="bg-dark" />
+      <rect x="191" y="34" width="18" height="14" rx="2" stroke="#ffffff" stroke-width="1.4" fill="none" />
+      <line x1="191" y1="39" x2="209" y2="39" stroke="#ffffff" stroke-width="1.4" />
+      
+      <text x="22" y="40" class="font-muted" font-size="13" font-weight="bold">Kas Masuk</text>
+      <text x="22" y="58" class="font-muted" font-size="13" font-weight="bold">(Semester Ini)</text>
+      <text x="22" y="118" class="font-main" font-size="30" font-weight="bold">Rp 0</text>
+      <text x="22" y="144" class="font-muted" font-size="11">Aplikasi (QRIS) Rp 0</text>
+    </g>
+
+    
+    <g transform="translate(826, 290)">
+      <rect width="242" height="176" rx="14" class="border-card" />
+      <path d="M165 0 H228 A14 14 0 0 1 242 14 V82 A65 65 0 0 1 165 0 Z" class="bg-muted" />
+      <rect x="180" y="22" width="40" height="40" rx="10" class="bg-dark" />
+      <circle cx="200" cy="42" r="8" stroke="#ffffff" stroke-width="1.4" fill="none" />
+      <polyline points="200,37 200,42 204,44" stroke="#ffffff" stroke-width="1.4" fill="none" />
+      
+      <text x="22" y="40" class="font-muted" font-size="13" font-weight="bold">Menunggu Verifikasi</text>
+      <text x="22" y="118" class="font-main" font-size="28" font-weight="bold">0 Transaksi</text>
+      <text x="22" y="144" class="font-muted" font-size="11">Semua pembayaran selesai</text>
+    </g>
+
+    
+    <g transform="translate(1090, 290)">
+      <rect width="242" height="176" rx="14" class="border-card" />
+      <path d="M165 0 H228 A14 14 0 0 1 242 14 V82 A65 65 0 0 1 165 0 Z" class="bg-muted" />
+      <rect x="180" y="22" width="40" height="40" rx="10" class="bg-dark" />
+      <path d="M194 34 H202 L206 38 V50 H194 Z" stroke="#ffffff" stroke-width="1.4" fill="none" />
+      
+      <text x="22" y="40" class="font-muted" font-size="13" font-weight="bold">Tagihan Belum</text>
+      <text x="22" y="58" class="font-muted" font-size="13" font-weight="bold">Lunas</text>
+      <text x="22" y="118" class="font-main" font-size="26" font-weight="bold">Rp 1.500.000</text>
+    </g>
+
+    
+    
+    <g transform="translate(300, 492)">
+      <rect width="684" height="276" rx="14" class="border-card" />
+      <polyline points="26,38 32,38 35,30 39,44 42,37 47,37" class="line-sketch" />
+      <text x="56" y="43" class="font-main" font-size="18" font-weight="bold">Trend Penerimaan 6 Bulan</text>
+      <text x="26" y="66" class="font-muted" font-size="12">Total pembayaran terkonfirmasi termasuk infaq santri</text>
+      
+      <line x1="0" y1="86" x2="684" y2="86" class="border-thin" />
+      
+      
+      <text x="342" y="216" text-anchor="middle" class="font-muted" font-size="14">Belum ada data grafik yang tercatat.</text>
+    </g>
+
+    
+    <g transform="translate(1008, 492)">
+      <rect width="324" height="276" rx="14" class="border-card" />
+      
+      <polygon points="34,26 43,42 25,42" class="line-sketch" />
+      <line x1="34" y1="32" x2="34" y2="37" class="line-thin" />
+      <circle cx="34" cy="40" r="0.8" fill="#222222" />
+      
+      <text x="52" y="40" class="font-main" font-size="18" font-weight="bold">Perlu Perhatian</text>
+      <text x="26" y="62" class="font-muted" font-size="12">Item yang membutuhkan tindakan admin</text>
+
+      
+      <g transform="translate(22, 86)">
+        <rect width="280" height="58" rx="10" class="bg-canvas" stroke="#222222" stroke-width="1.2" />
+        <rect x="12" y="13" width="32" height="32" rx="8" class="bg-white" stroke="#222222" stroke-width="1.2" />
+        <circle cx="28" cy="29" r="7" class="line-thin" />
+        <polyline points="28,25 28,29 31,31" class="line-thin" />
+        
+        <text x="56" y="26" class="font-main" font-size="12" font-weight="bold">Pembayaran</text>
+        <text x="56" y="42" class="font-main" font-size="12" font-weight="bold">menunggu verifikasi</text>
+        
+        <rect x="218" y="18" width="28" height="22" rx="11" class="bg-muted" stroke="#222222" stroke-width="1" />
+        <text x="232" y="33" text-anchor="middle" class="font-main" font-size="11" font-weight="bold">0</text>
+        <polyline points="258,25 263,29 258,33" class="line-thin" />
+      </g>
+
+      
+      <g transform="translate(22, 156)">
+        <rect width="280" height="58" rx="10" class="bg-canvas" stroke="#222222" stroke-width="1.2" />
+        <rect x="12" y="13" width="32" height="32" rx="8" class="bg-white" stroke="#222222" stroke-width="1.2" />
+        <path d="M23 22 H30 L34 26 V36 H23 Z" class="line-thin" />
+        
+        <text x="56" y="26" class="font-main" font-size="12" font-weight="bold">Tagihan santri belum</text>
+        <text x="56" y="42" class="font-main" font-size="12" font-weight="bold">lunas</text>
+        
+        <rect x="218" y="18" width="28" height="22" rx="11" class="bg-dark" />
+        <text x="232" y="33" text-anchor="middle" class="font-white" font-size="11" font-weight="bold">1</text>
+        <polyline points="258,25 263,29 258,33" class="line-thin" />
+      </g>
+
+      
+      <g transform="translate(22, 226)">
+        <rect width="280" height="44" rx="10" class="bg-canvas" stroke="#222222" stroke-width="1.2" />
+        <rect x="12" y="10" width="32" height="28" rx="8" class="bg-white" stroke="#222222" stroke-width="1.2" />
+        <polyline points="21,21 26,27 30,23 35,29" class="line-thin" />
+        <text x="56" y="28" class="font-main" font-size="12" font-weight="bold">Pengeluaran kas</text>
+        <rect x="218" y="14" width="28" height="20" rx="10" class="bg-muted" stroke="#222222" stroke-width="1" />
+        <text x="232" y="28" text-anchor="middle" class="font-main" font-size="11" font-weight="bold">0</text>
+      </g>
+    </g>
+  </g>
+</svg>
